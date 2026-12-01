@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useData } from '../data/store.jsx';
 import Icon from '../components/Icon.jsx';
-import { DISTRICTS, MONTHS, MONTHS_SHORT, YEARS, baht, nowBE, num } from '../lib/format.js';
+import { DISTRICTS, MONTHS, MONTHS_SHORT, baht, nowBE, num } from '../lib/format.js';
 import { latestMonth, mainUnit, n, qtyIn } from '../lib/stats.js';
 
 const VIEWS = [
@@ -14,7 +14,7 @@ const VIEWS = [
 ];
 
 export default function Dashboard() {
-  const { products, enterprises, reports, productById, demo } = useData();
+  const { products, enterprises, reports, productById, demo, years } = useData();
   const [params, setParams] = useSearchParams();
   const now = nowBE();
   const year = params.get('year') || String(now.year);
@@ -53,7 +53,7 @@ export default function Dashboard() {
         <div className="filters">
           <label className="field"><span>ปี พ.ศ.</span>
             <select className="select" value={year} onChange={e => { const p = new URLSearchParams(params); p.set('year', e.target.value); p.delete('month'); setParams(p, { replace: true }); }}>
-              {YEARS.map(y => <option key={y}>{y}</option>)}</select></label>
+              {years.map(y => <option key={y}>{y}</option>)}</select></label>
           <label className="field"><span>เดือน</span>
             <select className="select" value={month} onChange={e => set('month', e.target.value)}>
               {MONTHS.map((m, i) => <option key={m} value={i + 1} disabled={isCurrentYear && i + 1 > now.month}>{m}</option>)}</select></label>

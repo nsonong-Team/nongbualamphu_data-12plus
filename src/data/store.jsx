@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import * as api from './api.js';
+import { YEARS } from '../lib/format.js';
 
 const Ctx = createContext(null);
 
@@ -49,7 +50,10 @@ export function DataProvider({ children }) {
   const value = useMemo(() => {
     const productById = Object.fromEntries(db.products.map(p => [p.id, p]));
     const enterpriseById = Object.fromEntries(db.enterprises.map(e => [e.id, e]));
-    return { ...db, status, error, reload, save, remove: removeRec, importSeed, productById, enterpriseById, demo: api.DEMO };
+    // every year that has data, plus the recent years, newest first (for filters; forms keep YEARS)
+    const years = [...new Set([...YEARS, ...db.reports.map(r => String(r.year).trim()).filter(y => /^\d{4}$/.test(y))])]
+      .sort((a, b) => b - a);
+    return { ...db, years, status, error, reload, save, remove: removeRec, importSeed, productById, enterpriseById, demo: api.DEMO };
   }, [db, status, error, reload, save, removeRec, importSeed]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

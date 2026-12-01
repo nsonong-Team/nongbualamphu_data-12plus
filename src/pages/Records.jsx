@@ -2,11 +2,11 @@ import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useData } from '../data/store.jsx';
 import Icon from '../components/Icon.jsx';
-import { DISTRICTS, MONTHS, YEARS, num, periodLabel, when } from '../lib/format.js';
+import { DISTRICTS, MONTHS, num, periodLabel, when } from '../lib/format.js';
 import { n } from '../lib/stats.js';
 
 export default function Records() {
-  const { reports, enterprises, products, productById, enterpriseById } = useData();
+  const { reports, enterprises, products, productById, enterpriseById, years } = useData();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') === 'enterprises' ? 'enterprises' : 'reports';
   const get = k => params.get(k) || '';
@@ -88,7 +88,7 @@ export default function Records() {
             </select></label>
           <label className="field"><span>ปี พ.ศ.</span>
             <select className="select" value={year} onChange={e => set('year', e.target.value)}>
-              <option value="">ทุกปี</option>{YEARS.map(y => <option key={y}>{y}</option>)}
+              <option value="">ทุกปี</option>{years.map(y => <option key={y}>{y}</option>)}
             </select></label>
           <label className="field"><span>เดือน</span>
             <select className="select" value={month} onChange={e => set('month', e.target.value)}>
