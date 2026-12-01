@@ -1,0 +1,67 @@
+# ระบบข้อมูลสินค้าอัตลักษณ์ 12Plus+ จังหวัดหนองบัวลำภู
+
+เว็บสำหรับให้หน่วยงานกรอก แก้ไข และดูข้อมูลการผลิตและรายได้ของสินค้าอัตลักษณ์ 14 รายการ
+
+- **หน้าเว็บ:** React (Vite) เปิดผ่าน GitHub Pages
+- **ฐานข้อมูล:** Google Sheet
+- **Backend:** Google Apps Script (Web App)
+
+## ที่ตั้งค่าไว้แล้ว
+
+- **Google Sheet:** [ฐานข้อมูลสินค้าอัตลักษณ์ 12Plus+ หนองบัวลำภู](https://docs.google.com/spreadsheets/d/1uaAq9XjyxwgLZvltwfbiY9nZUbbtwiUAjnYrAQPnbjk/edit) มีรายชื่อสินค้า 14 รายการ และกลุ่ม 40 กลุ่มนำเข้าไว้แล้ว
+- **Apps Script Web App:** ตั้ง Script property `SHEET_ID` ไว้แล้ว และใส่ URL เป็นค่าเริ่มต้นใน `src/data/api.js`
+
+ตั้ง `VITE_GAS_URL` เพื่อใช้ Web App ตัวอื่นได้ หรือตั้ง `VITE_GAS_URL=demo` เพื่อใช้**โหมดสาธิต**: ตัวเลขทั้งหมดเป็นข้อมูลตัวอย่าง และข้อมูลที่กรอกจะเก็บไว้ในเบราว์เซอร์นั้นเท่านั้น
+
+## 1. ตั้งค่า Google Sheet + Apps Script
+
+1. สร้าง Google Sheet ใหม่ 1 ไฟล์
+2. ไปที่เมนู **ส่วนขยาย → Apps Script** ลบโค้ดเดิมทิ้ง แล้ววางโค้ดจาก [`apps-script/Code.gs`](apps-script/Code.gs)
+3. เลือกฟังก์ชัน `setup` แล้วกด **Run** (ครั้งแรก Google จะขอสิทธิ์ ให้กดอนุญาต) ระบบจะสร้างชีต `products`, `enterprises`, `reports` ให้
+4. กด **Deploy → New deployment** เลือกประเภท **Web app**
+   - Execute as: **Me**
+   - Who has access: **Anyone**
+5. คัดลอก **Web app URL** (ลงท้ายด้วย `/exec`) เก็บไว้
+
+> ถ้าแก้โค้ดใน Code.gs ภายหลัง ต้องไปที่ **Deploy → Manage deployments → Edit → New version** ทุกครั้ง URL จึงจะได้โค้ดใหม่
+
+## 2. รันบนเครื่องตัวเอง
+
+```bash
+npm install
+cp .env.example .env.local   # แล้วใส่ VITE_GAS_URL=<Web app URL>
+npm run dev
+```
+
+เมื่อเชื่อม Sheet แล้ว ให้เปิดหน้า **กรอกข้อมูล** แล้วกด **นำเข้ารายชื่อเริ่มต้น** ระบบจะนำเข้าสินค้า 14 รายการ และกลุ่ม/ผู้ประกอบการจากแบบฟอร์ม Excel เดิม (ดู `src/data/seed.json`)
+
+## 3. เผยแพร่บน GitHub Pages
+
+1. Push โปรเจกต์นี้ขึ้น GitHub repository (branch `main`)
+2. ไปที่ **Settings → Pages → Build and deployment → Source:** เลือก **GitHub Actions**
+3. (ไม่บังคับ) ถ้าจะใช้ Web App ตัวอื่น ไปที่ **Settings → Secrets and variables → Actions → Variables** แล้วเพิ่มตัวแปร `VITE_GAS_URL`
+4. ทุกครั้งที่ push ขึ้น `main` เว็บจะ build และ deploy ใหม่อัตโนมัติ ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml))
+
+## โครงสร้างข้อมูลใน Sheet
+
+| ชีต | เก็บอะไร |
+|---|---|
+| `products` | สินค้าอัตลักษณ์ 14 รายการ |
+| `enterprises` | ทำเนียบกลุ่ม/ผู้ประกอบการ (ตรงกับชีต "ข้อมูลเครือข่าย" ในแบบฟอร์มเดิม) |
+| `reports` | รายงานผลผลิตและรายได้ ทั้งรายเดือน (`period = monthly`) และรายปี (`period = yearly`) |
+
+ปีใช้ พ.ศ. ทุกรายการเก็บชื่อผู้กรอกและเวลาแก้ไขล่าสุดไว้ด้วย
+
+## อัปเดตรายชื่อเริ่มต้นจาก Excel
+
+ไฟล์ Excel ต้นฉบับอยู่ใน `data/raw/` ถ้าแบบฟอร์มเปลี่ยน ให้สร้าง `seed.json` ใหม่ด้วย:
+
+```bash
+npm install --no-save xlsx@0.18.5
+node scripts/build-seed.cjs node_modules
+```
+
+## ข้อควรรู้
+
+- เว็บเปิดให้ทุกคนที่มีลิงก์กรอกและแก้ไขได้ (ไม่มีระบบล็อกอิน) ตามที่ตกลงไว้
+- GitHub Pages เป็นเว็บสาธารณะ ข้อมูลใน Sheet (รวมชื่อและเบอร์โทร) จึงอ่านได้โดยทุกคนที่มีลิงก์ Web App
