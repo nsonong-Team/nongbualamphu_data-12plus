@@ -16,7 +16,7 @@ export default function ReportForm() {
   const { id } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { reports, products, enterprises, save, remove, productById, enterpriseById } = useData();
+  const { reports, products, enterprises, save, remove, productById, enterpriseById, enterpriseTag } = useData();
   const existing = id !== 'new' ? reports.find(r => r.id === id) : null;
   const { year, month } = nowBE();
   const prefE = enterpriseById[params.get('enterprise')];
@@ -51,7 +51,7 @@ export default function ReportForm() {
     historyOptions(reports, 'unit', { group: 'ที่เคยกรอกไว้' }),
     UNITS.map(v => ({ value: v, group: 'หน่วยทั่วไป' })),
   );
-  const groupOpts = groupOptions.map(e => ({ value: e.id, label: e.name, hint: e.district ? `อ.${e.district}` : '' }));
+  const groupOpts = groupOptions.map(e => ({ value: e.id, label: e.name, hint: [enterpriseTag(e), e.district && `อ.${e.district}`].filter(Boolean).join(' · ') }));
 
   const duplicate = useMemo(() => reports.find(r => r.id !== f.id && r.enterprise_id === f.enterprise_id && r.period === f.period
     && String(r.year) === String(f.year) && (!monthly || String(r.month) === String(f.month))

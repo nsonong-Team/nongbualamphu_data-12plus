@@ -53,7 +53,11 @@ export function DataProvider({ children }) {
     // every year that has data, plus the recent years, newest first (for filters; forms keep YEARS)
     const years = [...new Set([...YEARS, ...db.reports.map(r => String(r.year).trim()).filter(y => /^\d{4}$/.test(y))])]
       .sort((a, b) => b - a);
-    return { ...db, years, status, error, reload, save, remove: removeRec, importSeed, productById, enterpriseById, demo: api.DEMO };
+    // the same group may be listed once per product line; tell same-name rows apart by what they make
+    const nameCount = {};
+    for (const e of db.enterprises) { const k = String(e.name).trim(); nameCount[k] = (nameCount[k] || 0) + 1; }
+    const enterpriseTag = e => (e && nameCount[String(e.name).trim()] > 1 ? (String(e.processed_products || "").trim() || "ยังไม่ระบุผลิตภัณฑ์") : "");
+    return { ...db, years, enterpriseTag, status, error, reload, save, remove: removeRec, importSeed, productById, enterpriseById, demo: api.DEMO };
   }, [db, status, error, reload, save, removeRec, importSeed]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

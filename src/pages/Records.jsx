@@ -7,7 +7,7 @@ import { DISTRICTS, MONTHS, num, periodLabel, when } from '../lib/format.js';
 import { n } from '../lib/stats.js';
 
 export default function Records() {
-  const { reports, enterprises, products, productById, enterpriseById, years } = useData();
+  const { reports, enterprises, products, productById, enterpriseById, years, enterpriseTag } = useData();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') === 'enterprises' ? 'enterprises' : 'reports';
   const tabRow = useRevealSelectedTab(tab);
@@ -118,7 +118,7 @@ export default function Records() {
                 const e = enterpriseById[r.enterprise_id];
                 return (
                   <tr key={r.id}>
-                    <td className="name">{e?.name || 'ไม่ทราบชื่อกลุ่ม'}<span className="meta">{productById[r.product_id]?.name}{e?.district ? ` · อ.${e.district}` : ''}</span></td>
+                    <td className="name">{e?.name || 'ไม่ทราบชื่อกลุ่ม'}<span className="meta">{productById[r.product_id]?.name}{enterpriseTag(e) ? ` · ${enterpriseTag(e)}` : ''}{e?.district ? ` · อ.${e.district}` : ''}</span></td>
                     <td className="nowrap" data-label="ช่วงเวลา:">{periodLabel(r)} {r.period === 'yearly' && <span className="pill gold">รายปี</span>}</td>
                     <td data-label="ผลิตภัณฑ์:">{r.item || '—'}</td>
                     <td className="r nowrap" data-label="ปริมาณ:">{num(r.quantity)} <span className="muted">{r.unit}</span></td>
@@ -143,7 +143,7 @@ export default function Records() {
                   <td className="nowrap" data-label="โทร:">{e.phone ? <a href={`tel:${e.phone.split(',')[0].replace(/[^0-9+]/g, '')}`}>{e.phone}</a> : '—'}</td>
                   <td data-label="ผลิตภัณฑ์:">{e.processed_products || <span className="muted">ยังไม่กรอก</span>}</td>
                   <td className="r" data-label="จำนวนรายงาน:">{reportCount(e.id) || <span className="pill none">ยังไม่มี</span>}</td>
-                  <td className="act"><Link className="btn btn-sm" to={`/entry/enterprise/${e.id}`}><Icon name="edit" size={18} />แก้ไข</Link></td>
+                  <td className="act"><span className="act-row"><Link className="btn btn-sm" to={`/entry/enterprise/${e.id}`}><Icon name="edit" size={18} />แก้ไข</Link><Link className="btn btn-sm btn-quiet" to={`/entry/enterprise/new?copy=${e.id}`} title="คัดลอกข้อมูลกลุ่มนี้ไปกรอกเป็นผลิตภัณฑ์อีกรายการ" aria-label={`คัดลอก ${e.name} เป็นรายการใหม่`}><Icon name="content_copy" size={18} />คัดลอก</Link></span></td>
                 </tr>
               ))}
             </tbody>

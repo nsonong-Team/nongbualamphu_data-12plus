@@ -20,7 +20,10 @@ export default function EnterpriseForm() {
   const navigate = useNavigate();
   const { enterprises, reports, products, save, remove } = useData();
   const existing = id !== 'new' ? enterprises.find(e => e.id === id) : null;
-  const initial = existing || { ...EMPTY, product_id: params.get('product') || '', updated_by: remembered() };
+  // ?copy=<id>: start a new record from another one (same group, another product line)
+  const source = !existing && params.get('copy') ? enterprises.find(e => e.id === params.get('copy')) : null;
+  const fromSource = source && Object.fromEntries(Object.keys(EMPTY).map(k => [k, source[k] ?? '']));
+  const initial = existing || { ...EMPTY, ...fromSource, product_id: fromSource?.product_id || params.get('product') || '', updated_by: remembered() };
   const [f, setF] = useState({ ...initial });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -44,6 +47,8 @@ export default function EnterpriseForm() {
   if (id !== 'new' && !existing) {
     return <div className="state">ไม่พบกลุ่มนี้ อาจถูกลบไปแล้ว <Link to="/entry/records?tab=enterprises">กลับไปที่ทำเนียบ</Link></div>;
   }
+  const norm = s => String(s || '').split(/[,，]/).map(x => x.trim()).filter(Boolean).sort().join(',');
+  const sameName = f.name.trim() ? enterprises.filter(x => x.id !== f.id && x.name.trim() === f.name.trim()) : [];
   const reportCount = existing ? reports.filter(r => r.enterprise_id === existing.id).length : 0;
 
   async function submit(e) {
@@ -54,8 +59,11 @@ export default function EnterpriseForm() {
     if (!f.district) er.district = 'เลือกอำเภอ';
     if (f.price !== '' && isNaN(+f.price)) er.price = 'กรอกเป็นตัวเลข';
     if (!String(f.updated_by || '').trim()) er.updated_by = 'ระบุชื่อผู้กรอกและหน่วยงาน';
-    const dup = enterprises.find(x => x.id !== f.id && x.product_id === f.product_id && x.name.trim() === f.name.trim());
-    if (dup) er.name = 'มีกลุ่มชื่อนี้ในสินค้านี้อยู่แล้ว';
+    // same name is fine (one record per product line); only the exact same product line twice is blocked
+    const dup = sameName.find(x => x.product_id === f.product_id && norm(x.processed_products) === norm(f.processed_products));
+    if (dup) er.name = norm(f.processed_products)
+      ? 'กลุ่มนี้มีรายการของผลิตภัณฑ์แปรรูปเดียวกันอยู่แล้ว แก้ไขรายการเดิม หรือเปลี่ยนผลิตภัณฑ์แปรรูปให้ต่างกัน'
+      : 'กลุ่มนี้มีรายการในสินค้านี้อยู่แล้ว ถ้าเป็นผลิตภัณฑ์อีกตัว ให้ระบุผลิตภัณฑ์แปรรูปให้ต่างกัน';
     setErrors(er);
     if (Object.keys(er).length) return;
     setSaving(true); setFailure('');
@@ -83,16 +91,21 @@ export default function EnterpriseForm() {
 
   return (
     <>
-      <nav className="crumbs" aria-label="ตำแหน่ง"><Link to="/entry">กรอกข้อมูล</Link><Icon name="chevron_right" size={16} /><Link to="/entry/records?tab=enterprises">ทำเนียบกลุ่ม</Link><Icon name="chevron_right" size={16} /><span>{existing ? 'แก้ไขกลุ่ม' : 'เพิ่มกลุ่ม'}</span></nav>
+      <nav className="crumbs" aria-label="ตำแหน่ง"><Link to="/entry">กรอกข้อมูล</Link><Icon name="chevron_right" size={16} /><Link to="/entry/records?tab=enterprises">ทำเนียบกลุ่ม</Link><Icon name="chevron_right" size={16} /><span>{existing ? 'แก้ไขกลุ่ม' : source ? 'คัดลอกเป็นรายการใหม่' : 'เพิ่มกลุ่ม'}</span></nav>
       <div className="pagehead">
-        <h1>{existing ? existing.name : 'เพิ่มกลุ่ม/ผู้ประกอบการ'}
+        <h1>{existing ? existing.name : source ? 'เพิ่มผลิตภัณฑ์ของกลุ่มเดิม' : 'เพิ่มกลุ่ม/ผู้ประกอบการ'}
           <span className="sub">{existing ? `แก้ไขล่าสุดโดย ${existing.updated_by || 'ไม่ระบุ'}${existing.updated_at ? ` · ${when(existing.updated_at)}` : ''}` : 'ข้อมูลเครือข่ายสำหรับทำเนียบกลุ่มผู้ประกอบการ'}</span></h1>
-        {existing && <Link className="btn" to={`/entry/report/new?enterprise=${existing.id}`}><Icon name="add" />เพิ่มรายงานของกลุ่มนี้</Link>}
+        {existing && <div className="pagehead-acts">
+          <Link className="btn btn-quiet" to={`/entry/enterprise/new?copy=${existing.id}`}><Icon name="content_copy" />คัดลอกเป็นผลิตภัณฑ์อีกรายการ</Link>
+          <Link className="btn" to={`/entry/report/new?enterprise=${existing.id}`}><Icon name="add" />เพิ่มรายงานของกลุ่มนี้</Link>
+        </div>}
       </div>
 
       <form className="form" onSubmit={submit} noValidate>
         <div className="form-main">
           <DraftNotice at={draft.restoredAt} onDiscard={draft.discard} />
+          {source && !draft.restoredAt && <div className="notice" role="status"><Icon name="content_copy" /><span className="grow"><b>คัดลอกข้อมูลจาก {source.name}</b>{source.processed_products ? ` (${source.processed_products})` : ''} มาให้แล้ว แก้เฉพาะส่วนที่ต่างกัน เช่น ผลิตภัณฑ์แปรรูป รูปแบบการแปรรูป ราคา มาตรฐาน แล้วกดบันทึก จะได้รายการใหม่แยกต่างหาก รายการเดิมไม่ถูกแก้</span></div>}
+          {!source && !existing && sameName.length > 0 && !errors.name && <div className="notice" role="status"><Icon name="info" /><span className="grow">มีชื่อนี้อยู่แล้ว {sameName.length} รายการ ({sameName.map(x => x.processed_products || 'ยังไม่ระบุผลิตภัณฑ์').join(' / ')}) บันทึกแล้วจะเป็นรายการแยก ไม่ทับข้อมูลเดิม</span></div>}
           {failure && <div className="notice bad" role="alert"><Icon name="error" /><span className="grow">{failure}</span></div>}
           <fieldset className="group">
             <legend>ข้อมูลกลุ่ม</legend>
