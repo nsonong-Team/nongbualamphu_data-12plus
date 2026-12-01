@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useData } from '../data/store.jsx';
 import Icon from '../components/Icon.jsx';
+import { useRevealSelectedTab } from '../lib/tabs.js';
 import { DISTRICTS, MONTHS, MONTHS_SHORT, baht, nowBE, num } from '../lib/format.js';
 import { latestMonth, mainUnit, n, qtyIn } from '../lib/stats.js';
 
@@ -21,6 +22,7 @@ export default function Dashboard() {
   const district = params.get('district') || '';
   const product = params.get('product') || '';
   const view = params.get('view') || 'complete';
+  const tabRow = useRevealSelectedTab(view);
   const set = (k, v) => { const p = new URLSearchParams(params); if (v) p.set(k, v); else p.delete(k); setParams(p, { replace: true }); };
 
   // groups in scope
@@ -113,8 +115,8 @@ export default function Dashboard() {
 
       <section className="section">
         <div className="section-head"><h2>มุมมองสรุป</h2><span className="hint">เลือกดูได้หลายแบบ ใช้ตัวกรองชุดเดียวกับด้านบน</span></div>
-        <div className="tabs" role="tablist" style={{ marginTop: 0 }}>
-          {VIEWS.map(v => <button key={v.id} role="tab" aria-selected={view === v.id} onClick={() => set('view', v.id)}><Icon name={v.icon} size={18} />{v.label}</button>)}
+        <div className="tabs" role="tablist" ref={tabRow} style={{ marginTop: 0 }}>
+          {VIEWS.map(v => <button key={v.id} role="tab" aria-selected={view === v.id} onClick={e => { set('view', v.id); }}><Icon name={v.icon} size={18} />{v.label}</button>)}
         </div>
         <div style={{ paddingTop: 20 }}>
           {view === 'complete' && <Completeness {...{ products: productRows, groups, mon, month, lastMonth, year, product, onPick: m => set('month', String(m)) }} />}

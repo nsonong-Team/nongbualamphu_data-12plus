@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useData } from '../data/store.jsx';
 import Icon from '../components/Icon.jsx';
+import { useRevealSelectedTab } from '../lib/tabs.js';
 import { DISTRICTS, MONTHS, num, periodLabel, when } from '../lib/format.js';
 import { n } from '../lib/stats.js';
 
@@ -9,6 +10,7 @@ export default function Records() {
   const { reports, enterprises, products, productById, enterpriseById, years } = useData();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') === 'enterprises' ? 'enterprises' : 'reports';
+  const tabRow = useRevealSelectedTab(tab);
   const get = k => params.get(k) || '';
   const set = (k, v) => { const p = new URLSearchParams(params); if (v) p.set(k, v); else p.delete(k); setParams(p, { replace: true }); };
   const [sort, setSort] = useState({ key: 'updated_at', dir: -1 });
@@ -65,9 +67,9 @@ export default function Records() {
         </Link>
       </div>
 
-      <div className="tabs" role="tablist">
-        <button role="tab" aria-selected={tab === 'reports'} onClick={() => set('tab', 'reports')}>รายงานผลผลิตและรายได้ <span className="count">{reports.length}</span></button>
-        <button role="tab" aria-selected={tab === 'enterprises'} onClick={() => set('tab', 'enterprises')}>ทำเนียบกลุ่ม/ผู้ประกอบการ <span className="count">{enterprises.length}</span></button>
+      <div className="tabs" role="tablist" ref={tabRow}>
+        <button role="tab" aria-selected={tab === 'reports'} onClick={e => { set('tab', 'reports'); }}>รายงานผลผลิตและรายได้ <span className="count">{reports.length}</span></button>
+        <button role="tab" aria-selected={tab === 'enterprises'} onClick={e => { set('tab', 'enterprises'); }}>ทำเนียบกลุ่ม/ผู้ประกอบการ <span className="count">{enterprises.length}</span></button>
       </div>
 
       <div className="filters" style={{ padding: '18px 0' }}>
