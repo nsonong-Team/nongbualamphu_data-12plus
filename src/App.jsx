@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { useData } from './data/store.jsx';
 import Icon from './components/Icon.jsx';
 import Toast from './components/Toast.jsx';
+import { useTheme } from './lib/theme.js';
 import Home from './pages/Home.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import EntryHub from './pages/EntryHub.jsx';
@@ -13,6 +14,7 @@ import EnterpriseForm from './pages/EnterpriseForm.jsx';
 
 export default function App() {
   const { status, error, reload, demo } = useData();
+  const { theme, toggle } = useTheme();
   const { pathname } = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
 
@@ -33,6 +35,10 @@ export default function App() {
             <NavLink to="/" end>หน้าแรก</NavLink>
             <NavLink to="/dashboard">Dashboard</NavLink>
             <NavLink to="/entry">กรอกข้อมูล</NavLink>
+            <button type="button" className="theme-btn" onClick={toggle}
+              aria-label={theme === 'dark' ? 'เปลี่ยนเป็นธีมสว่าง' : 'เปลี่ยนเป็นธีมมืด'} title={theme === 'dark' ? 'ธีมสว่าง' : 'ธีมมืด'}>
+              <Icon name={theme === 'dark' ? 'light_mode' : 'dark_mode'} size={20} />
+            </button>
           </nav>
         </div>
       </header>

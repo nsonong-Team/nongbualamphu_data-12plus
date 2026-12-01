@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useData } from '../data/store.jsx';
 import Icon from '../components/Icon.jsx';
 import Field from '../components/Field.jsx';
+import Combobox, { historyOptions, mergeOptions } from '../components/Combobox.jsx';
+import DraftNotice from '../components/DraftNotice.jsx';
+import { useDraft } from '../lib/draft.js';
 import { MONTHS, YEARS, nowBE, num, when } from '../lib/format.js';
 
 const UNITS = ['กิโลกรัม', 'ตัน', 'ถุง', 'ขวด', 'แพ็ค', 'ตัว', 'ผืน', 'ชิ้น', 'ต้น', 'ลิตร', 'ใบ'];
@@ -32,10 +35,23 @@ export default function ReportForm() {
   const [failure, setFailure] = useState('');
   const [savedNote, setSavedNote] = useState('');
   const up = (k, v) => setF(p => ({ ...p, [k]: v, ...(k === 'product_id' ? { enterprise_id: '', item: '' } : {}) }));
+  const { search } = useLocation();
+  const draft = useDraft(existing ? `report:${id}` : `report:new${search}`, f, setF, existing || blank);
 
   const groupOptions = enterprises.filter(e => e.product_id === f.product_id).sort((a, b) => a.name.localeCompare(b.name, 'th'));
-  const items = (productById[f.product_id]?.items || '').split(',').map(s => s.trim()).filter(Boolean);
   const monthly = f.period === 'monthly';
+
+  const productReports = reports.filter(r => r.product_id === f.product_id);
+  const itemOptions = mergeOptions(
+    (productById[f.product_id]?.items || '').split(',').map(s => s.trim()).filter(Boolean).map(v => ({ value: v, group: 'ผลิตภัณฑ์ของสินค้านี้' })),
+    historyOptions(productReports, 'item', { group: 'ที่เคยกรอกไว้' }),
+  );
+  const unitOptions = mergeOptions(
+    historyOptions(productReports, 'unit', { group: 'ที่ใช้กับสินค้านี้' }),
+    historyOptions(reports, 'unit', { group: 'ที่เคยกรอกไว้' }),
+    UNITS.map(v => ({ value: v, group: 'หน่วยทั่วไป' })),
+  );
+  const groupOpts = groupOptions.map(e => ({ value: e.id, label: e.name, hint: e.district ? `อ.${e.district}` : '' }));
 
   const duplicate = useMemo(() => reports.find(r => r.id !== f.id && r.enterprise_id === f.enterprise_id && r.period === f.period
     && String(r.year) === String(f.year) && (!monthly || String(r.month) === String(f.month))
@@ -63,6 +79,7 @@ export default function ReportForm() {
     try {
       const rec = { ...f, month: monthly ? f.month : '', forecast_next: monthly ? f.forecast_next : '' };
       const saved = await save('reports', rec);
+      draft.clear();
       try { localStorage.setItem(REPORTER_KEY, f.reporter.trim()); } catch { /* ignore */ }
       const label = `${enterpriseById[saved.enterprise_id]?.name || ''}`;
       if (next) {
@@ -86,6 +103,7 @@ export default function ReportForm() {
     setSaving(true);
     try {
       await remove('reports', f.id);
+      draft.clear();
       navigate('/entry/records?tab=reports', { state: { toast: 'ลบรายงานแล้ว' } });
     } catch (e) { setFailure(`ลบไม่สำเร็จ: ${e.message}`); setSaving(false); }
   }
@@ -104,6 +122,7 @@ export default function ReportForm() {
 
       <form className="form" onSubmit={e => { e.preventDefault(); submit(false); }} noValidate>
         <div className="form-main">
+          <DraftNotice at={draft.restoredAt} onDiscard={draft.discard} />
           {savedNote && <div className="notice"><Icon name="check_circle" /><span className="grow">{savedNote}</span></div>}
           {failure && <div className="notice bad" role="alert"><Icon name="error" /><span className="grow">{failure}</span></div>}
 
@@ -116,10 +135,8 @@ export default function ReportForm() {
             </Field>
             <Field error={errors.enterprise_id} label="กลุ่มวิสาหกิจชุมชน / ผู้ประกอบการ" className="span-3" required
               help={f.product_id && groupOptions.length === 0 ? <>ยังไม่มีกลุ่มของสินค้านี้ <Link to={`/entry/enterprise/new?back=report&product=${f.product_id}`}>เพิ่มกลุ่มใหม่</Link></> : <>ไม่มีในรายการ? <Link to={`/entry/enterprise/new?back=report${f.product_id ? `&product=${f.product_id}` : ''}`}>เพิ่มกลุ่มใหม่</Link></>}>
-              <select className="select" value={f.enterprise_id} onChange={e => up('enterprise_id', e.target.value)} disabled={!f.product_id}>
-                <option value="">{f.product_id ? 'เลือกกลุ่ม' : 'เลือกสินค้าก่อน'}</option>
-                {groupOptions.map(e => <option key={e.id} value={e.id}>{e.name}{e.district ? ` (อ.${e.district})` : ''}</option>)}
-              </select>
+              {lid => <Combobox labelledBy={lid} strict value={f.enterprise_id} onChange={v => up('enterprise_id', v)} options={groupOpts}
+                disabled={!f.product_id} placeholder={f.product_id ? 'เลือกกลุ่ม' : 'เลือกสินค้าก่อน'} searchPlaceholder="ค้นหาชื่อกลุ่มหรืออำเภอ" />}
             </Field>
             <Field error={errors.year} label="ปี พ.ศ." className={monthly ? 'span-2' : 'span-3'} required>
               <select className="select" value={f.year} onChange={e => up('year', e.target.value)}>{YEARS.map(y => <option key={y}>{y}</option>)}</select>
@@ -129,9 +146,9 @@ export default function ReportForm() {
                 <select className="select" value={f.month} onChange={e => up('month', e.target.value)}>{MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select>
               </Field>
             )}
-            <Field error={errors.item} label="ผลิตภัณฑ์" className={monthly ? 'span-2' : 'span-3'} help={items.length ? 'เลือกจากรายการ หรือพิมพ์เอง' : ''}>
-              <input className="input" list="items" value={f.item} onChange={e => up('item', e.target.value)} placeholder="เช่น ข้าวฮาง, สารกาแฟ" />
-              <datalist id="items">{items.map(i => <option key={i} value={i} />)}</datalist>
+            <Field error={errors.item} label="ผลิตภัณฑ์" className={monthly ? 'span-2' : 'span-3'}>
+              {lid => <Combobox labelledBy={lid} value={f.item} onChange={v => up('item', v)} options={itemOptions}
+                placeholder={f.product_id ? 'เลือก หรือพิมพ์เอง' : 'เลือกสินค้าก่อน'} disabled={!f.product_id} />}
             </Field>
           </fieldset>
 
@@ -148,9 +165,8 @@ export default function ReportForm() {
             <Field error={errors.quantity} label="ปริมาณผลผลิต" className="span-2">
               <input className="input" inputMode="decimal" value={f.quantity} onChange={e => up('quantity', e.target.value.replace(/,/g, ''))} placeholder="0" />
             </Field>
-            <Field error={errors.unit} label="หน่วย" className="span-2" help="เช่น กิโลกรัม ผืน ชิ้น">
-              <input className="input" list="units" value={f.unit} onChange={e => up('unit', e.target.value)} />
-              <datalist id="units">{UNITS.map(u => <option key={u} value={u} />)}</datalist>
+            <Field error={errors.unit} label="หน่วย" className="span-2">
+              {lid => <Combobox labelledBy={lid} value={f.unit} onChange={v => up('unit', v)} options={unitOptions} placeholder="เลือกหน่วย" />}
             </Field>
             <Field error={errors.revenue} label="รายได้ (บาท)" className="span-2">
               <input className="input" inputMode="decimal" value={f.revenue} onChange={e => up('revenue', e.target.value.replace(/,/g, ''))} placeholder="0" />
@@ -177,7 +193,7 @@ export default function ReportForm() {
           <div className="form-actions">
             <button type="submit" className="btn btn-primary" disabled={saving}><Icon name="save" />{saving ? 'กำลังบันทึก…' : 'บันทึก'}</button>
             {!existing && <button type="button" className="btn" disabled={saving} onClick={() => submit(true)}><Icon name="playlist_add" />บันทึกแล้วกรอกกลุ่มถัดไป</button>}
-            <Link className="btn btn-quiet" to="/entry/records?tab=reports">ยกเลิก</Link>
+            <Link className="btn btn-quiet" to="/entry/records?tab=reports" onClick={draft.clear}>ยกเลิก</Link>
             {existing && <button type="button" className="btn btn-danger" onClick={del} disabled={saving}><Icon name="delete" />ลบรายงานนี้</button>}
           </div>
           <div className="summary" aria-live="polite">

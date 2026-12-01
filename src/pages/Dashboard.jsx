@@ -136,9 +136,9 @@ function MonthBars({ byMonth, counts, selected, lastMonth, onPick }) {
   return (
     <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="กราฟแท่งรายได้รายเดือน">
       <defs>
-        <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="6" fill="#d8d1c0" /></pattern>
+        <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="6" className="hatch-line" /></pattern>
       </defs>
-      <line x1="0" x2={W} y1={base} y2={base} stroke="#1b2a4a" />
+      <line className="axis" x1="0" x2={W} y1={base} y2={base} />
       {byMonth.map((v, i) => {
         const m = i + 1, x = i * (bw + gap);
         const future = m > lastMonth;
@@ -148,11 +148,11 @@ function MonthBars({ byMonth, counts, selected, lastMonth, onPick }) {
           <g key={m} onClick={() => !future && onPick(m)} style={{ cursor: future ? 'default' : 'pointer' }}>
             <title>{`${MONTHS[i]}: ${counts[i] ? `${num(v)} บาท จาก ${counts[i]} รายงาน` : future ? 'ยังไม่ถึง' : 'ไม่มีรายงาน'}`}</title>
             <rect x={x} y={top} width={bw} height={base - top} fill="transparent" />
-            {!future && !counts[i] && <rect x={x + 0.5} y={top + (base - top) * 0.55} width={bw - 1} height={(base - top) * 0.45} fill="url(#hatch)" stroke="#c9bfa8" strokeDasharray="3 3" />}
-            {counts[i] > 0 && <rect x={x} y={base - h} width={bw} height={h} fill={sel ? '#1b2a4a' : '#8d9bb8'} />}
+            {!future && !counts[i] && <rect x={x + 0.5} y={top + (base - top) * 0.55} width={bw - 1} height={(base - top) * 0.45} fill="url(#hatch)" className="missing" strokeDasharray="3 3" />}
+            {counts[i] > 0 && <rect className={`bar ${sel ? 'sel' : ''}`} x={x} y={base - h} width={bw} height={h} />}
             {sel && counts[i] > 0 && <text className="val" x={x + bw / 2} y={base - h - 8} textAnchor="middle">{baht(v)}</text>}
-            <text x={x + bw / 2} y={H - 8} textAnchor="middle" style={sel ? { fill: '#1b2a4a', fontWeight: 700 } : undefined}>{MONTHS_SHORT[i]}</text>
-            {sel && <line x1={x} x2={x + bw} y1={base + 2} y2={base + 2} stroke="#b08d57" strokeWidth="3" />}
+            <text x={x + bw / 2} y={H - 8} textAnchor="middle" className={sel ? 'lab-sel' : undefined}>{MONTHS_SHORT[i]}</text>
+            {sel && <line x1={x} x2={x + bw} y1={base + 2} y2={base + 2} className="selmark" strokeWidth="3" />}
           </g>
         );
       })}
@@ -246,7 +246,7 @@ function Yearly({ products, scoped, year, month, revOf }) {
   const rows = products.map(p => ({ p, vals: ys.map(y => val(p.id, y)) })).filter(r => r.vals.some(Boolean));
   if (!rows.length) return <div className="empty"><b>ยังไม่มีรายงานรายปี</b>กรอกรายงานรายปีย้อนหลังได้ที่หน้า กรอกข้อมูล</div>;
   const max = Math.max(...rows.flatMap(r => r.vals.map(v => v?.v || 0)), 1);
-  const shades = ['#d8d1c0', '#8d9bb8', '#1b2a4a'];
+  const shades = ['var(--hatch)', 'var(--data-2)', 'var(--data)'];
   return (
     <>
       <div className="tablewrap">

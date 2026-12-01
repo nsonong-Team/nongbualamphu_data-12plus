@@ -1,8 +1,11 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useData } from '../data/store.jsx';
 import Icon from '../components/Icon.jsx';
 import Field from '../components/Field.jsx';
+import Combobox, { historyOptions, mergeOptions } from '../components/Combobox.jsx';
+import DraftNotice from '../components/DraftNotice.jsx';
+import { useDraft } from '../lib/draft.js';
 import { DISTRICTS, when } from '../lib/format.js';
 
 const REPORTER_KEY = 'nbl12plus-reporter';
@@ -17,11 +20,26 @@ export default function EnterpriseForm() {
   const navigate = useNavigate();
   const { enterprises, reports, products, save, remove } = useData();
   const existing = id !== 'new' ? enterprises.find(e => e.id === id) : null;
-  const [f, setF] = useState(existing ? { ...existing } : { ...EMPTY, product_id: params.get('product') || '', updated_by: remembered() });
+  const initial = existing || { ...EMPTY, product_id: params.get('product') || '', updated_by: remembered() };
+  const [f, setF] = useState({ ...initial });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState('');
   const up = k => e => setF(p => ({ ...p, [k]: e.target.value }));
+  const set = k => v => setF(p => ({ ...p, [k]: v }));
+  const { search } = useLocation();
+  const draft = useDraft(existing ? `enterprise:${id}` : `enterprise:new${search}`, f, setF, initial);
+
+  // choices offered from what every agency has already entered, this product's first
+  const same = enterprises.filter(e => e.product_id === f.product_id && e.id !== f.id);
+  const others = enterprises.filter(e => e.id !== f.id);
+  const opts = (field, split = false, extra = []) => mergeOptions(extra,
+    historyOptions(same, field, { split, group: 'กลุ่มอื่นในสินค้านี้กรอกไว้' }),
+    historyOptions(others, field, { split, group: 'ที่เคยกรอกไว้ทั้งหมด' }));
+  const productItems = (products.find(p => p.id === f.product_id)?.items || '').split(',').map(x => x.trim()).filter(Boolean)
+    .map(v => ({ value: v, group: 'ผลิตภัณฑ์ของสินค้านี้' }));
+  const combo = (k, extra, split, placeholder = 'เลือก หรือพิมพ์เอง') => lid =>
+    <Combobox labelledBy={lid} value={f[k] || ''} onChange={set(k)} options={opts(k, split, extra)} placeholder={placeholder} multi={split} />;
 
   if (id !== 'new' && !existing) {
     return <div className="state">ไม่พบกลุ่มนี้ อาจถูกลบไปแล้ว <Link to="/entry/records?tab=enterprises">กลับไปที่ทำเนียบ</Link></div>;
@@ -43,6 +61,7 @@ export default function EnterpriseForm() {
     setSaving(true); setFailure('');
     try {
       const saved = await save('enterprises', { ...f, name: f.name.trim() });
+      draft.clear();
       try { localStorage.setItem(REPORTER_KEY, String(f.updated_by).trim()); } catch { /* ignore */ }
       navigate(params.get('back') === 'report' ? `/entry/report/new?enterprise=${saved.id}` : '/entry/records?tab=enterprises',
         { state: { toast: `บันทึกข้อมูล ${saved.name} แล้ว` } });
@@ -58,7 +77,7 @@ export default function EnterpriseForm() {
       : 'ลบกลุ่มนี้ถาวรใช่ไหม? ลบแล้วกู้คืนไม่ได้';
     if (!window.confirm(msg)) return;
     setSaving(true);
-    try { await remove('enterprises', f.id); navigate('/entry/records?tab=enterprises', { state: { toast: 'ลบกลุ่มแล้ว' } }); }
+    try { await remove('enterprises', f.id); draft.clear(); navigate('/entry/records?tab=enterprises', { state: { toast: 'ลบกลุ่มแล้ว' } }); }
     catch (err) { setFailure(`ลบไม่สำเร็จ: ${err.message}`); setSaving(false); }
   }
 
@@ -73,6 +92,7 @@ export default function EnterpriseForm() {
 
       <form className="form" onSubmit={submit} noValidate>
         <div className="form-main">
+          <DraftNotice at={draft.restoredAt} onDiscard={draft.discard} />
           {failure && <div className="notice bad" role="alert"><Icon name="error" /><span className="grow">{failure}</span></div>}
           <fieldset className="group">
             <legend>ข้อมูลกลุ่ม</legend>
@@ -95,22 +115,22 @@ export default function EnterpriseForm() {
 
           <fieldset className="group">
             <legend>ผลิตภัณฑ์และการผลิต</legend>
-            <Field label="ผลิตภัณฑ์แปรรูป" className="span-3"><input className="input" value={f.processed_products} onChange={up('processed_products')} /></Field>
-            <Field label="รูปแบบการแปรรูป" className="span-3"><input className="input" value={f.processing_type} onChange={up('processing_type')} placeholder="เช่น บรรจุถุงสุญญากาศ" /></Field>
+            <Field label="ผลิตภัณฑ์แปรรูป" className="span-3">{combo('processed_products', productItems, true)}</Field>
+            <Field label="รูปแบบการแปรรูป" className="span-3">{combo('processing_type', [], false, 'เช่น บรรจุถุงสุญญากาศ')}</Field>
             <Field label="ราคาขายต่อหน่วย (บาท)" error={errors.price} className="span-2"><input className="input" inputMode="decimal" value={f.price} onChange={up('price')} /></Field>
-            <Field label="หน่วยของราคาขาย" className="span-2"><input className="input" value={f.price_unit} onChange={up('price_unit')} placeholder="เช่น บาทต่อถุง (1 กก.)" /></Field>
+            <Field label="หน่วยของราคาขาย" className="span-2">{combo('price_unit', [], false, 'เช่น บาทต่อถุง (1 กก.)')}</Field>
             <Field label="กำลังการผลิตเฉลี่ยต่อเดือน" className="span-2"><input className="input" value={f.monthly_capacity} onChange={up('monthly_capacity')} placeholder="เช่น 500 กก." /></Field>
-            <Field label="แหล่งวัตถุดิบ" className="span-3"><input className="input" value={f.raw_source} onChange={up('raw_source')} placeholder="เช่น ปลูกเอง หรือรับซื้อจากสมาชิก" /></Field>
+            <Field label="แหล่งวัตถุดิบ" className="span-3">{combo('raw_source', [{ value: 'ปลูกเอง/ผลิตเอง', group: 'ตัวเลือกทั่วไป' }, { value: 'รับซื้อจากสมาชิก', group: 'ตัวเลือกทั่วไป' }, { value: 'รับซื้อจากเกษตรกรในพื้นที่', group: 'ตัวเลือกทั่วไป' }])}</Field>
             <Field label="จุดเด่นของผลิตภัณฑ์" className="span-3"><input className="input" value={f.highlights} onChange={up('highlights')} /></Field>
             <Field label="วิธีการผลิตโดยย่อ" className="span-6"><textarea className="textarea" value={f.method} onChange={up('method')} /></Field>
           </fieldset>
 
           <fieldset className="group">
             <legend>มาตรฐานและช่องทางจำหน่าย</legend>
-            <Field label="ผลิตภัณฑ์ที่ได้รับการรับรองมาตรฐาน" className="span-3"><input className="input" value={f.certified_products} onChange={up('certified_products')} /></Field>
-            <Field label="มาตรฐานและการรับรองที่ได้รับ" className="span-3"><input className="input" value={f.standards} onChange={up('standards')} placeholder="เช่น OTOP, อย., มผช., GAP" /></Field>
-            <Field label="สถานที่จำหน่าย" className="span-6"><input className="input" value={f.sales_place} onChange={up('sales_place')} placeholder="เช่น หน้าร้าน ตลาดชุมชน" /></Field>
-            <Field label="ช่องทางจำหน่ายออนไลน์" className="span-3"><input className="input" value={f.online_channel} onChange={up('online_channel')} placeholder="เช่น เพจ Facebook, TikTok, Shopee" /></Field>
+            <Field label="ผลิตภัณฑ์ที่ได้รับการรับรองมาตรฐาน" className="span-3">{combo('certified_products', productItems, true)}</Field>
+            <Field label="มาตรฐานและการรับรองที่ได้รับ" className="span-3">{combo('standards', ['OTOP', 'อย.', 'มผช.', 'GAP', 'Organic Thailand', 'GI', 'ฮาลาล'].map(v => ({ value: v, group: 'มาตรฐานที่พบบ่อย' })), true, 'เช่น OTOP, อย., มผช., GAP')}</Field>
+            <Field label="สถานที่จำหน่าย" className="span-6">{combo('sales_place', ['หน้าร้าน', 'ตลาดชุมชน', 'งาน OTOP / งานแสดงสินค้า', 'ร้านค้าในจังหวัด'].map(v => ({ value: v, group: 'ตัวเลือกทั่วไป' })), false, 'เช่น หน้าร้าน ตลาดชุมชน')}</Field>
+            <Field label="ช่องทางจำหน่ายออนไลน์" className="span-3">{combo('online_channel', ['Facebook', 'LINE', 'TikTok', 'Shopee', 'Lazada'].map(v => ({ value: v, group: 'ช่องทางที่พบบ่อย' })), true, 'เช่น Facebook, TikTok, Shopee')}</Field>
             <Field label="ลิงก์ช่องทางออนไลน์" className="span-3"><input className="input" type="url" value={f.online_link} onChange={up('online_link')} placeholder="https://" /></Field>
           </fieldset>
 
@@ -124,7 +144,7 @@ export default function EnterpriseForm() {
         <aside className="form-side">
           <div className="form-actions">
             <button type="submit" className="btn btn-primary" disabled={saving}><Icon name="save" />{saving ? 'กำลังบันทึก…' : 'บันทึก'}</button>
-            <Link className="btn btn-quiet" to="/entry/records?tab=enterprises">ยกเลิก</Link>
+            <Link className="btn btn-quiet" to="/entry/records?tab=enterprises" onClick={draft.clear}>ยกเลิก</Link>
             {existing && <button type="button" className="btn btn-danger" onClick={del} disabled={saving}><Icon name="delete" />ลบกลุ่มนี้</button>}
           </div>
           {existing && <div className="summary"><span>รายงานของกลุ่มนี้: <b>{reportCount} รายการ</b></span></div>}
