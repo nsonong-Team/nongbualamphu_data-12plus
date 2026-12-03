@@ -45,7 +45,7 @@ export default function EntryHub() {
           </div>
           <ul className="choice-list">
             <li><Link to="/entry/records?tab=reports"><Icon name="receipt_long" /><span><b>รายงานผลผลิตและรายได้</b><small>รายเดือนและรายปี</small></span><Icon name="chevron_right" /></Link></li>
-            <li><Link to="/entry/records?tab=enterprises"><Icon name="groups" /><span><b>ทำเนียบกลุ่ม/ผู้ประกอบการ</b><small>ที่อยู่ ผลิตภัณฑ์ มาตรฐาน ช่องทางจำหน่าย</small></span><Icon name="chevron_right" /></Link></li>
+            <li><Link to="/entry/records?tab=enterprises"><Icon name="groups" /><span><b>ทำเนียบกลุ่ม/ผู้ประกอบการ</b><small>ข้อมูลกลุ่ม ผลิตภัณฑ์ การรับรอง ช่องทางจำหน่าย</small></span><Icon name="chevron_right" /></Link></li>
           </ul>
         </div>
 

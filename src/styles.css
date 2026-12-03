@@ -215,8 +215,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .crumbs { display: flex; gap: 6px; align-items: center; font-size: 14px; color: var(--ink-3); padding-top: 24px; }
 .crumbs a { color: var(--ink-3); }
 .crumbs + .pagehead { padding-top: 8px; }
-.pagehead-acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.act-row { display: inline-flex; gap: 6px; justify-content: flex-end; }
 .section { padding: 32px 0 0; }
 .section > h2, .section-head h2 { font-size: 20px; }
 .section-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 16px; }
@@ -368,6 +366,31 @@ fieldset.group legend { grid-column: 1 / -1; font-family: var(--serif); font-siz
 .form-side .summary { border-top: 2px solid var(--ink); padding-top: 14px; font-size: 15px; color: var(--ink-2); display: flex; flex-direction: column; gap: 6px; }
 .form-side .summary b { color: var(--ink); }
 .form-actions { display: flex; flex-direction: column; gap: 10px; }
+fieldset.group legend { display: flex; align-items: center; gap: 8px; }
+fieldset.group legend .ms { color: var(--gold-ink); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+
+/* repeatable sections: products and certifications */
+.repeat { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.repeat-head { display: flex; align-items: center; gap: 8px; font-family: var(--serif); font-size: 18px; font-weight: 600; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
+.repeat-head .ms { color: var(--gold-ink); }
+.repeat-head .count { margin-left: auto; font-family: var(--sans); }
+.repeat-help { font-size: 14px; margin-top: -6px; }
+fieldset.group.card { padding: 4px 18px 18px; border: 1px solid var(--rule-2); border-radius: var(--radius); background: var(--sheet); }
+fieldset.group.card legend.card-head { font-family: var(--sans); font-size: 15px; justify-content: space-between; border-bottom: 1px dashed var(--rule); padding: 10px 0 8px; margin-bottom: 2px; }
+.card-head > span { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.btn-add { align-self: stretch; border-style: dashed; color: var(--ink-2); }
+.btn-add:hover:not(:disabled) { border-color: var(--gold); color: var(--ink); background: var(--gold-soft); }
+.err-block { color: var(--bad); font-size: 14px; }
+
+/* tick lists with "อื่น ๆ" */
+.choices-list { list-style: none; margin: 0; padding: 4px 0 0; display: flex; flex-direction: column; gap: 2px; }
+.choices-list li { display: flex; flex-direction: column; gap: 4px; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; font-size: 15px; color: var(--ink); }
+.check input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--primary); cursor: pointer; }
+.input.input-sm { min-height: 38px; padding: 6px 10px; font-size: 15px; margin: 0 0 6px 30px; width: calc(100% - 30px); }
+.select-other { display: flex; flex-direction: column; gap: 8px; }
+.input[readonly] { background: var(--paper-2); color: var(--ink-3); cursor: default; }
 .unit-row { display: flex; gap: 8px; }
 .unit-row .input:first-child { flex: 1 1 60%; }
 

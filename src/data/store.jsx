@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import * as api from './api.js';
 import { YEARS } from '../lib/format.js';
+import { legacyCerts, legacyItems } from '../lib/enterprise.js';
 
 const Ctx = createContext(null);
 
 export function DataProvider({ children }) {
-  const [db, setDb] = useState({ products: [], enterprises: [], reports: [] });
+  const [db, setDb] = useState({ products: [], enterprises: [], items: [], certs: [], reports: [] });
   const [status, setStatus] = useState('loading'); // loading | ready | error
   const [error, setError] = useState('');
 
@@ -13,7 +14,7 @@ export function DataProvider({ children }) {
     setStatus('loading');
     try {
       const data = await api.loadAll();
-      setDb({ products: data.products || [], enterprises: data.enterprises || [], reports: data.reports || [] });
+      setDb({ products: data.products || [], enterprises: data.enterprises || [], items: data.items || [], certs: data.certs || [], reports: data.reports || [] });
       setStatus('ready');
     } catch (e) {
       setError(e.message);
@@ -34,9 +35,25 @@ export function DataProvider({ children }) {
     return saved;
   }, []);
 
+  const saveEnterprise = useCallback(async (record, items, certs) => {
+    const res = await api.saveEnterprise(record, items, certs);
+    const id = res.record.id;
+    setDb(prev => ({
+      ...prev,
+      enterprises: prev.enterprises.some(x => x.id === id) ? prev.enterprises.map(x => (x.id === id ? res.record : x)) : [...prev.enterprises, res.record],
+      items: [...prev.items.filter(x => x.enterprise_id !== id), ...res.items],
+      certs: [...prev.certs.filter(x => x.enterprise_id !== id), ...res.certs],
+    }));
+    return res.record;
+  }, []);
+
   const removeRec = useCallback(async (table, id) => {
     await api.remove(table, id);
-    setDb(prev => ({ ...prev, [table]: prev[table].filter(x => x.id !== id) }));
+    setDb(prev => {
+      const next = { ...prev, [table]: prev[table].filter(x => x.id !== id) };
+      if (table === 'enterprises') for (const t of ['items', 'certs']) next[t] = prev[t].filter(x => x.enterprise_id !== id);
+      return next;
+    });
   }, []);
 
   const importSeed = useCallback(async () => {
@@ -53,12 +70,14 @@ export function DataProvider({ children }) {
     // every year that has data, plus the recent years, newest first (for filters; forms keep YEARS)
     const years = [...new Set([...YEARS, ...db.reports.map(r => String(r.year).trim()).filter(y => /^\d{4}$/.test(y))])]
       .sort((a, b) => b - a);
-    // the same group may be listed once per product line; tell same-name rows apart by what they make
-    const nameCount = {};
-    for (const e of db.enterprises) { const k = String(e.name).trim(); nameCount[k] = (nameCount[k] || 0) + 1; }
-    const enterpriseTag = e => (e && nameCount[String(e.name).trim()] > 1 ? (String(e.processed_products || "").trim() || "ยังไม่ระบุผลิตภัณฑ์") : "");
-    return { ...db, years, enterpriseTag, status, error, reload, save, remove: removeRec, importSeed, productById, enterpriseById, demo: api.DEMO };
-  }, [db, status, error, reload, save, removeRec, importSeed]);
+    // products and certifications of each group (falls back to the single-product fields of older records)
+    const byOwner = rows => rows.reduce((m, r) => ((m[r.enterprise_id] ||= []).push(r), m), {});
+    const itemMap = byOwner([...db.items].sort((a, b) => a.sort - b.sort));
+    const certMap = byOwner([...db.certs].sort((a, b) => a.sort - b.sort));
+    const itemsOf = e => (e ? itemMap[e.id] || legacyItems(e) : []);
+    const certsOf = e => (e ? certMap[e.id] || (itemMap[e.id] ? [] : legacyCerts(e, itemsOf(e))) : []);
+    return { ...db, years, itemsOf, certsOf, saveEnterprise, status, error, reload, save, remove: removeRec, importSeed, productById, enterpriseById, demo: api.DEMO };
+  }, [db, status, error, reload, save, saveEnterprise, removeRec, importSeed]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -1,78 +1,142 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useData } from '../data/store.jsx';
+import { newId } from '../data/api.js';
 import Icon from '../components/Icon.jsx';
 import Field from '../components/Field.jsx';
 import Combobox, { historyOptions, mergeOptions } from '../components/Combobox.jsx';
+import { ChoiceList, SelectOther } from '../components/Choices.jsx';
 import DraftNotice from '../components/DraftNotice.jsx';
 import { useDraft } from '../lib/draft.js';
 import { DISTRICTS, when } from '../lib/format.js';
+import { OFFLINE, ONLINE, PROBLEMS, PROCESSING, RAW_SOURCES, STANDARDS, SUPPORTS, legacyLists, todayISO } from '../lib/enterprise.js';
 
-const REPORTER_KEY = 'nbl12plus-reporter';
-const remembered = () => { try { return localStorage.getItem(REPORTER_KEY) || ''; } catch { return ''; } };
-const EMPTY = { product_id: '', district: '', name: '', address: '', phone: '', processed_products: '', processing_type: '', price: '',
-  price_unit: '', raw_source: '', highlights: '', method: '', monthly_capacity: '', certified_products: '', standards: '',
-  sales_place: '', online_channel: '', online_link: '', problems: '' };
+const REPORTER_KEY = 'nbl12plus-reporter-v2';
+const remembered = () => {
+  try { return JSON.parse(localStorage.getItem(REPORTER_KEY)) || {}; } catch { return {}; }
+};
+const GROUP = { product_id: '', district: '', name: '', address: '', phone: '', online_channels: '', offline_channels: '',
+  problem_list: '', problem_detail: '', support_list: '', support_detail: '',
+  reporter_name: '', reporter_org: '', reporter_position: '', reporter_phone: '', entry_date: '' };
+const ITEM = { name: '', price: '', price_unit: '', monthly_capacity: '', processing_type: '', raw_source: '', highlights: '', method: '' };
+const CERT = { item_id: '', standard: '', cert_no: '', issued_date: '', expiry_date: '' };
+// older single-product columns, moved into products/certifications on save
+const LEGACY = ['processing_type', 'price', 'price_unit', 'raw_source', 'highlights', 'method', 'monthly_capacity',
+  'online_channel', 'online_link', 'sales_place', 'problems'];
+
+const pick = (src, shape) => Object.fromEntries(Object.keys(shape).map(k => [k, src?.[k] ?? shape[k]]));
+const blankItem = () => ({ id: newId('items'), ...ITEM });
 
 export default function EnterpriseForm() {
   const { id } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { enterprises, reports, products, save, remove } = useData();
+  const { enterprises, products, items: allItems, reports, saveEnterprise, remove, itemsOf, certsOf } = useData();
   const existing = id !== 'new' ? enterprises.find(e => e.id === id) : null;
-  // ?copy=<id>: start a new record from another one (same group, another product line)
-  const source = !existing && params.get('copy') ? enterprises.find(e => e.id === params.get('copy')) : null;
-  const fromSource = source && Object.fromEntries(Object.keys(EMPTY).map(k => [k, source[k] ?? '']));
-  const initial = existing || { ...EMPTY, ...fromSource, product_id: fromSource?.product_id || params.get('product') || '', updated_by: remembered() };
-  const [f, setF] = useState({ ...initial });
+  const me = remembered();
+  const initial = existing
+    ? { id: existing.id, ...pick({ ...existing, ...legacyLists(existing) }, GROUP),
+      // older records have no reporter details: offer this browser's last ones
+      ...(existing.reporter_name ? {} : { reporter_name: me.name || '', reporter_org: me.org || '', reporter_position: me.position || '', reporter_phone: me.phone || '' }),
+      items: itemsOf(existing).map(it => ({ id: it.id, ...pick(it, ITEM) })),
+      certs: certsOf(existing).map(c => ({ id: c.id, ...pick(c, CERT) })) }
+    : { ...GROUP, product_id: params.get('product') || '', entry_date: todayISO(),
+      reporter_name: me.name || '', reporter_org: me.org || '', reporter_position: me.position || '', reporter_phone: me.phone || '',
+      items: [{ id: 'new-item-1', ...ITEM }], certs: [] };
+  const [f, setF] = useState(initial);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState('');
+  const { search } = useLocation();
+  const draft = useDraft(existing ? `enterprise2:${id}` : `enterprise2:new${search}`, f, setF, initial);
+
   const up = k => e => setF(p => ({ ...p, [k]: e.target.value }));
   const set = k => v => setF(p => ({ ...p, [k]: v }));
-  const { search } = useLocation();
-  const draft = useDraft(existing ? `enterprise:${id}` : `enterprise:new${search}`, f, setF, initial);
+  const setItem = (i, k) => v => setF(p => ({ ...p, items: p.items.map((x, j) => (j === i ? { ...x, [k]: v?.target ? v.target.value : v } : x)) }));
+  const setCert = (i, k) => v => setF(p => ({ ...p, certs: p.certs.map((x, j) => (j === i ? { ...x, [k]: v?.target ? v.target.value : v } : x)) }));
+  const addItem = () => setF(p => ({ ...p, items: [...p.items, blankItem()] }));
+  const dropItem = i => setF(p => {
+    const gone = p.items[i];
+    return { ...p, items: p.items.filter((_, j) => j !== i), certs: p.certs.map(c => (c.item_id === gone.id ? { ...c, item_id: '' } : c)) };
+  });
+  const addCert = () => setF(p => ({ ...p, certs: [...p.certs, { id: newId('certs'), ...CERT, item_id: p.items.length === 1 ? p.items[0].id : '' }] }));
+  const dropCert = i => setF(p => ({ ...p, certs: p.certs.filter((_, j) => j !== i) }));
 
   // choices offered from what every agency has already entered, this product's first
-  const same = enterprises.filter(e => e.product_id === f.product_id && e.id !== f.id);
-  const others = enterprises.filter(e => e.id !== f.id);
-  const opts = (field, split = false, extra = []) => mergeOptions(extra,
-    historyOptions(same, field, { split, group: 'กลุ่มอื่นในสินค้านี้กรอกไว้' }),
-    historyOptions(others, field, { split, group: 'ที่เคยกรอกไว้ทั้งหมด' }));
   const productItems = (products.find(p => p.id === f.product_id)?.items || '').split(',').map(x => x.trim()).filter(Boolean)
     .map(v => ({ value: v, group: 'ผลิตภัณฑ์ของสินค้านี้' }));
-  const combo = (k, extra, split, placeholder = 'เลือก หรือพิมพ์เอง') => lid =>
-    <Combobox labelledBy={lid} value={f[k] || ''} onChange={set(k)} options={opts(k, split, extra)} placeholder={placeholder} multi={split} />;
+  const sameProductItems = allItems.filter(it => enterprises.find(e => e.id === it.enterprise_id)?.product_id === f.product_id);
+  const nameOpts = mergeOptions(productItems, historyOptions(sameProductItems, 'name', { group: 'กลุ่มอื่นในสินค้านี้กรอกไว้' }),
+    historyOptions(allItems, 'name', { group: 'ที่เคยกรอกไว้ทั้งหมด' }));
+  const unitOpts = mergeOptions(historyOptions(allItems, 'price_unit', { group: 'ที่เคยกรอกไว้' }),
+    ['บาท/กิโลกรัม', 'บาท/ถุง', 'บาท/ขวด', 'บาท/กล่อง', 'บาท/ชิ้น', 'บาท/ผืน'].map(v => ({ value: v, group: 'หน่วยทั่วไป' })));
+  const orgOpts = historyOptions(enterprises, 'reporter_org', { group: 'หน่วยงานที่เคยกรอก' });
 
   if (id !== 'new' && !existing) {
     return <div className="state">ไม่พบกลุ่มนี้ อาจถูกลบไปแล้ว <Link to="/entry/records?tab=enterprises">กลับไปที่ทำเนียบ</Link></div>;
   }
-  const norm = s => String(s || '').split(/[,，]/).map(x => x.trim()).filter(Boolean).sort().join(',');
-  const sameName = f.name.trim() ? enterprises.filter(x => x.id !== f.id && x.name.trim() === f.name.trim()) : [];
   const reportCount = existing ? reports.filter(r => r.enterprise_id === existing.id).length : 0;
+  const dup = f.name.trim() && f.product_id
+    ? enterprises.find(x => x.id !== f.id && x.product_id === f.product_id && x.name.trim() === f.name.trim()) : null;
+  const itemLabel = (it, i) => it.name.trim() || `ผลิตภัณฑ์ที่ ${i + 1}`;
+  const certifiedIds = new Set(f.certs.filter(c => c.standard).map(c => c.item_id).filter(Boolean));
+  const today = todayISO();
 
   async function submit(e) {
     e.preventDefault();
     const er = {};
     if (!f.product_id) er.product_id = 'เลือกสินค้า';
     if (!f.name.trim()) er.name = 'กรอกชื่อกลุ่มหรือชื่อผู้ประกอบการ';
+    else if (dup) er.name = 'มีกลุ่มชื่อนี้ในสินค้านี้อยู่แล้ว';
     if (!f.district) er.district = 'เลือกอำเภอ';
-    if (f.price !== '' && isNaN(+f.price)) er.price = 'กรอกเป็นตัวเลข';
-    if (!String(f.updated_by || '').trim()) er.updated_by = 'ระบุชื่อผู้กรอกและหน่วยงาน';
-    // same name is fine (one record per product line); only the exact same product line twice is blocked
-    const dup = sameName.find(x => x.product_id === f.product_id && norm(x.processed_products) === norm(f.processed_products));
-    if (dup) er.name = norm(f.processed_products)
-      ? 'กลุ่มนี้มีรายการของผลิตภัณฑ์แปรรูปเดียวกันอยู่แล้ว แก้ไขรายการเดิม หรือเปลี่ยนผลิตภัณฑ์แปรรูปให้ต่างกัน'
-      : 'กลุ่มนี้มีรายการในสินค้านี้อยู่แล้ว ถ้าเป็นผลิตภัณฑ์อีกตัว ให้ระบุผลิตภัณฑ์แปรรูปให้ต่างกัน';
+    if (!f.items.length) er.items = 'เพิ่มผลิตภัณฑ์อย่างน้อย 1 รายการ';
+    f.items.forEach((it, i) => {
+      if (!it.name.trim()) er[`item${i}`] = 'กรอกชื่อผลิตภัณฑ์';
+      if (it.price !== '' && isNaN(+it.price)) er[`price${i}`] = 'กรอกเป็นตัวเลข';
+    });
+    f.certs.forEach((c, i) => {
+      const touched = c.standard || c.cert_no || c.issued_date || c.expiry_date;
+      if (!touched) return;
+      if (!c.item_id) er[`citem${i}`] = 'เลือกผลิตภัณฑ์';
+      if (!c.standard.trim()) er[`cstd${i}`] = 'เลือกหรือระบุมาตรฐาน';
+      if (c.issued_date && c.expiry_date && c.expiry_date < c.issued_date) er[`cexp${i}`] = 'วันหมดอายุต้องหลังวันที่ได้รับ';
+    });
+    if (!f.reporter_name.trim()) er.reporter_name = 'ระบุชื่อผู้กรอก';
+    if (!f.reporter_org.trim()) er.reporter_org = 'ระบุหน่วยงาน';
     setErrors(er);
-    if (Object.keys(er).length) return;
+    if (Object.keys(er).length) {
+      requestAnimationFrame(() => document.querySelector('.field.invalid, .err-block')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+      return;
+    }
     setSaving(true); setFailure('');
+    // records carried over from the older layout get real ids now
+    const idMap = {};
+    const items = f.items.map(it => {
+      const nid = /^(legacy-|new-)/.test(it.id) ? newId('items') : it.id;
+      idMap[it.id] = nid;
+      return { ...it, id: nid, name: it.name.trim() };
+    });
+    const certs = f.certs.filter(c => c.standard.trim())
+      .map(c => ({ ...c, id: c.id.startsWith('legacy-') ? newId('certs') : c.id, item_id: idMap[c.item_id] || c.item_id, standard: c.standard.trim() }));
+    const nameOf = Object.fromEntries(items.map(it => [it.id, it.name]));
+    const { items: _i, certs: _c, ...group } = f;
+    const record = {
+      ...group, name: f.name.trim(),
+      updated_by: [f.reporter_name.trim(), f.reporter_org.trim()].filter(Boolean).join(' · '),
+      // summary columns so the sheet still reads well on its own
+      processed_products: items.map(it => it.name).join(', '),
+      certified_products: [...new Set(certs.map(c => nameOf[c.item_id]).filter(Boolean))].join(', '),
+      standards: [...new Set(certs.map(c => c.standard))].join(', '),
+      ...Object.fromEntries(LEGACY.map(k => [k, ''])),
+    };
     try {
-      const saved = await save('enterprises', { ...f, name: f.name.trim() });
+      const saved = await saveEnterprise(record, items, certs);
       draft.clear();
-      try { localStorage.setItem(REPORTER_KEY, String(f.updated_by).trim()); } catch { /* ignore */ }
+      try {
+        localStorage.setItem(REPORTER_KEY, JSON.stringify({ name: f.reporter_name.trim(), org: f.reporter_org.trim(), position: f.reporter_position.trim(), phone: f.reporter_phone.trim() }));
+      } catch { /* ignore */ }
       navigate(params.get('back') === 'report' ? `/entry/report/new?enterprise=${saved.id}` : '/entry/records?tab=enterprises',
-        { state: { toast: `บันทึกข้อมูล ${saved.name} แล้ว` } });
+        { state: { toast: `บันทึกข้อมูล ${saved.name} แล้ว (${items.length} ผลิตภัณฑ์)` } });
     } catch (err) {
       setFailure(`บันทึกไม่สำเร็จ: ${err.message} ข้อมูลในฟอร์มยังอยู่ กดบันทึกอีกครั้งได้`);
       setSaving(false);
@@ -82,7 +146,7 @@ export default function EnterpriseForm() {
   async function del() {
     const msg = reportCount
       ? `กลุ่มนี้มีรายงาน ${reportCount} รายการ ถ้าลบกลุ่ม รายงานเหล่านั้นจะไม่มีชื่อกลุ่มกำกับ ลบถาวรใช่ไหม?`
-      : 'ลบกลุ่มนี้ถาวรใช่ไหม? ลบแล้วกู้คืนไม่ได้';
+      : 'ลบกลุ่มนี้ พร้อมผลิตภัณฑ์และการรับรองทั้งหมดของกลุ่ม ถาวรใช่ไหม? ลบแล้วกู้คืนไม่ได้';
     if (!window.confirm(msg)) return;
     setSaving(true);
     try { await remove('enterprises', f.id); draft.clear(); navigate('/entry/records?tab=enterprises', { state: { toast: 'ลบกลุ่มแล้ว' } }); }
@@ -91,24 +155,29 @@ export default function EnterpriseForm() {
 
   return (
     <>
-      <nav className="crumbs" aria-label="ตำแหน่ง"><Link to="/entry">กรอกข้อมูล</Link><Icon name="chevron_right" size={16} /><Link to="/entry/records?tab=enterprises">ทำเนียบกลุ่ม</Link><Icon name="chevron_right" size={16} /><span>{existing ? 'แก้ไขกลุ่ม' : source ? 'คัดลอกเป็นรายการใหม่' : 'เพิ่มกลุ่ม'}</span></nav>
+      <nav className="crumbs" aria-label="ตำแหน่ง"><Link to="/entry">กรอกข้อมูล</Link><Icon name="chevron_right" size={16} /><Link to="/entry/records?tab=enterprises">ทำเนียบกลุ่ม</Link><Icon name="chevron_right" size={16} /><span>{existing ? 'แก้ไขกลุ่ม' : 'เพิ่มกลุ่ม'}</span></nav>
       <div className="pagehead">
-        <h1>{existing ? existing.name : source ? 'เพิ่มผลิตภัณฑ์ของกลุ่มเดิม' : 'เพิ่มกลุ่ม/ผู้ประกอบการ'}
-          <span className="sub">{existing ? `แก้ไขล่าสุดโดย ${existing.updated_by || 'ไม่ระบุ'}${existing.updated_at ? ` · ${when(existing.updated_at)}` : ''}` : 'ข้อมูลเครือข่ายสำหรับทำเนียบกลุ่มผู้ประกอบการ'}</span></h1>
-        {existing && <div className="pagehead-acts">
-          <Link className="btn btn-quiet" to={`/entry/enterprise/new?copy=${existing.id}`}><Icon name="content_copy" />คัดลอกเป็นผลิตภัณฑ์อีกรายการ</Link>
-          <Link className="btn" to={`/entry/report/new?enterprise=${existing.id}`}><Icon name="add" />เพิ่มรายงานของกลุ่มนี้</Link>
-        </div>}
+        <h1>{existing ? existing.name : 'เพิ่มกลุ่ม/ผู้ประกอบการ'}
+          <span className="sub">{existing ? `แก้ไขล่าสุดโดย ${existing.updated_by || 'ไม่ระบุ'}${existing.updated_at ? ` · ${when(existing.updated_at)}` : ''}` : 'กรอกข้อมูลกลุ่มครั้งเดียว แล้วเพิ่มผลิตภัณฑ์และการรับรองได้หลายรายการ'}</span></h1>
+        {existing && <Link className="btn" to={`/entry/report/new?enterprise=${existing.id}`}><Icon name="add" />เพิ่มรายงานของกลุ่มนี้</Link>}
       </div>
 
       <form className="form" onSubmit={submit} noValidate>
         <div className="form-main">
           <DraftNotice at={draft.restoredAt} onDiscard={draft.discard} />
-          {source && !draft.restoredAt && <div className="notice" role="status"><Icon name="content_copy" /><span className="grow"><b>คัดลอกข้อมูลจาก {source.name}</b>{source.processed_products ? ` (${source.processed_products})` : ''} มาให้แล้ว แก้เฉพาะส่วนที่ต่างกัน เช่น ผลิตภัณฑ์แปรรูป รูปแบบการแปรรูป ราคา มาตรฐาน แล้วกดบันทึก จะได้รายการใหม่แยกต่างหาก รายการเดิมไม่ถูกแก้</span></div>}
-          {!source && !existing && sameName.length > 0 && !errors.name && <div className="notice" role="status"><Icon name="info" /><span className="grow">มีชื่อนี้อยู่แล้ว {sameName.length} รายการ ({sameName.map(x => x.processed_products || 'ยังไม่ระบุผลิตภัณฑ์').join(' / ')}) บันทึกแล้วจะเป็นรายการแยก ไม่ทับข้อมูลเดิม</span></div>}
           {failure && <div className="notice bad" role="alert"><Icon name="error" /><span className="grow">{failure}</span></div>}
+
           <fieldset className="group">
-            <legend>ข้อมูลกลุ่ม</legend>
+            <legend><Icon name="groups" />ข้อมูลกลุ่ม/ผู้ประกอบการ</legend>
+            <Field label="ชื่อวิสาหกิจชุมชน / ผู้ประกอบการ" error={errors.name} required className="span-6">
+              <input className="input" value={f.name} onChange={up('name')} placeholder="เช่น วิสาหกิจชุมชนกลุ่มข้าวคุณภาพบ้านข่าใหญ่" />
+            </Field>
+            {dup && (
+              <div className="notice span-6" role="status"><Icon name="info" />
+                <span className="grow">มีกลุ่มชื่อนี้ในสินค้านี้อยู่แล้ว ถ้าจะเพิ่มผลิตภัณฑ์ของกลุ่มเดิม ให้เปิดรายการเดิมแล้วกด “เพิ่มผลิตภัณฑ์” แทน ข้อมูลจะได้ไม่ซ้ำกัน</span>
+                <Link className="btn btn-sm" to={`/entry/enterprise/${dup.id}`} onClick={draft.clear}>เปิดรายการเดิม</Link>
+              </div>
+            )}
             <Field label="สินค้าอัตลักษณ์" error={errors.product_id} required className="span-3">
               <select className="select" value={f.product_id} onChange={up('product_id')}>
                 <option value="">เลือกสินค้า</option>{products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -119,38 +188,102 @@ export default function EnterpriseForm() {
                 <option value="">เลือกอำเภอ</option>{DISTRICTS.map(d => <option key={d}>{d}</option>)}
               </select>
             </Field>
-            <Field label="ชื่อวิสาหกิจชุมชน / ผู้ประกอบการ" error={errors.name} required className="span-6">
-              <input className="input" value={f.name} onChange={up('name')} placeholder="เช่น วิสาหกิจชุมชนกลุ่มข้าวคุณภาพบ้านข่าใหญ่" />
-            </Field>
             <Field label="ที่อยู่" className="span-4"><input className="input" value={f.address} onChange={up('address')} placeholder="บ้านเลขที่ หมู่ ตำบล" /></Field>
             <Field label="เบอร์โทรศัพท์ติดต่อ" className="span-2"><input className="input" type="tel" value={f.phone} onChange={up('phone')} placeholder="08x-xxx-xxxx" /></Field>
           </fieldset>
 
+          <section className="repeat" aria-labelledby="sec-items">
+            <h2 className="repeat-head" id="sec-items"><Icon name="inventory_2" />ข้อมูลผลิตภัณฑ์<span className="count">{f.items.length} รายการ</span></h2>
+            {errors.items && <p className="err-block">{errors.items}</p>}
+            {f.items.map((it, i) => (
+              <fieldset className="group card" key={it.id}>
+                <legend className="card-head"><span>ผลิตภัณฑ์ที่ {i + 1}{it.name.trim() ? ` · ${it.name.trim()}` : ''}</span>
+                  <button type="button" className="btn btn-quiet btn-sm btn-danger" onClick={() => dropItem(i)} aria-label={`ลบผลิตภัณฑ์ที่ ${i + 1}`}><Icon name="delete" size={18} />ลบ</button>
+                </legend>
+                <Field label="ชื่อผลิตภัณฑ์" required error={errors[`item${i}`]} className="span-6">
+                  {lid => <Combobox labelledBy={lid} value={it.name} onChange={setItem(i, 'name')} options={nameOpts} placeholder="เลือก หรือพิมพ์ชื่อผลิตภัณฑ์" />}
+                </Field>
+                <Field label="ราคาขาย (บาท)" error={errors[`price${i}`]} className="span-2"><input className="input" inputMode="decimal" value={it.price} onChange={setItem(i, 'price')} /></Field>
+                <Field label="หน่วยขาย" className="span-2">
+                  {lid => <Combobox labelledBy={lid} value={it.price_unit} onChange={setItem(i, 'price_unit')} options={unitOpts} placeholder="เช่น บาท/ถุง" />}
+                </Field>
+                <Field label="กำลังผลิตเฉลี่ย/เดือน" className="span-2"><input className="input" value={it.monthly_capacity} onChange={setItem(i, 'monthly_capacity')} placeholder="เช่น 500 กก." /></Field>
+                <Field label="รูปแบบการแปรรูป" className="span-3">
+                  {lid => <SelectOther labelledBy={lid} value={it.processing_type} onChange={setItem(i, 'processing_type')} options={PROCESSING} placeholder="เลือกรูปแบบ" otherPlaceholder="ระบุรูปแบบการแปรรูป" />}
+                </Field>
+                <Field label="แหล่งวัตถุดิบ" className="span-3">
+                  {lid => <SelectOther labelledBy={lid} value={it.raw_source} onChange={setItem(i, 'raw_source')} options={RAW_SOURCES} placeholder="เลือกแหล่งวัตถุดิบ" otherPlaceholder="ระบุแหล่งวัตถุดิบ" />}
+                </Field>
+                <Field label="จุดเด่นของผลิตภัณฑ์" className="span-6"><input className="input" value={it.highlights} onChange={setItem(i, 'highlights')} /></Field>
+                <Field label="วิธีการผลิตโดยย่อ" className="span-6"><textarea className="textarea" value={it.method} onChange={setItem(i, 'method')} /></Field>
+              </fieldset>
+            ))}
+            <button type="button" className="btn btn-add" onClick={addItem}><Icon name="add" />เพิ่มผลิตภัณฑ์</button>
+          </section>
+
+          <section className="repeat" aria-labelledby="sec-certs">
+            <h2 className="repeat-head" id="sec-certs"><Icon name="workspace_premium" />มาตรฐานและการรับรองผลิตภัณฑ์<span className="count">{f.certs.length} รายการ</span></h2>
+            <p className="muted repeat-help">เลือกผลิตภัณฑ์จากด้านบน หนึ่งผลิตภัณฑ์เพิ่มการรับรองได้หลายรายการ</p>
+            {f.certs.map((c, i) => {
+              const expired = c.expiry_date && c.expiry_date < today;
+              return (
+                <fieldset className="group card" key={c.id}>
+                  <legend className="card-head"><span>รายการรับรองที่ {i + 1}{expired && <span className="pill bad">หมดอายุแล้ว</span>}</span>
+                    <button type="button" className="btn btn-quiet btn-sm btn-danger" onClick={() => dropCert(i)} aria-label={`ลบรายการรับรองที่ ${i + 1}`}><Icon name="delete" size={18} />ลบ</button>
+                  </legend>
+                  <Field label="ผลิตภัณฑ์ที่ได้รับการรับรอง" error={errors[`citem${i}`]} className="span-3">
+                    <select className="select" value={c.item_id} onChange={setCert(i, 'item_id')}>
+                      <option value="">เลือกผลิตภัณฑ์</option>
+                      {f.items.map((it, j) => <option key={it.id} value={it.id}>{itemLabel(it, j)}</option>)}
+                    </select>
+                  </Field>
+                  <Field label="มาตรฐาน/การรับรอง" error={errors[`cstd${i}`]} className="span-3">
+                    {lid => <SelectOther labelledBy={lid} value={c.standard} onChange={setCert(i, 'standard')} options={STANDARDS} placeholder="เลือกมาตรฐาน" otherPlaceholder="ระบุชื่อมาตรฐาน" />}
+                  </Field>
+                  <Field label="เลขที่ใบรับรอง / เลขทะเบียน" help="ถ้ามี" className="span-6"><input className="input" value={c.cert_no} onChange={setCert(i, 'cert_no')} /></Field>
+                  <Field label="วันที่ได้รับการรับรอง" className="span-3"><input className="input" type="date" value={c.issued_date} onChange={setCert(i, 'issued_date')} max={today} /></Field>
+                  <Field label="วันหมดอายุ" help="ถ้ามี" error={errors[`cexp${i}`]} className="span-3"><input className="input" type="date" value={c.expiry_date} onChange={setCert(i, 'expiry_date')} /></Field>
+                </fieldset>
+              );
+            })}
+            <button type="button" className="btn btn-add" onClick={addCert} disabled={!f.items.length}><Icon name="add" />เพิ่มมาตรฐาน/การรับรอง</button>
+          </section>
+
           <fieldset className="group">
-            <legend>ผลิตภัณฑ์และการผลิต</legend>
-            <Field label="ผลิตภัณฑ์แปรรูป" className="span-3">{combo('processed_products', productItems, true)}</Field>
-            <Field label="รูปแบบการแปรรูป" className="span-3">{combo('processing_type', [], false, 'เช่น บรรจุถุงสุญญากาศ')}</Field>
-            <Field label="ราคาขายต่อหน่วย (บาท)" error={errors.price} className="span-2"><input className="input" inputMode="decimal" value={f.price} onChange={up('price')} /></Field>
-            <Field label="หน่วยของราคาขาย" className="span-2">{combo('price_unit', [], false, 'เช่น บาทต่อถุง (1 กก.)')}</Field>
-            <Field label="กำลังการผลิตเฉลี่ยต่อเดือน" className="span-2"><input className="input" value={f.monthly_capacity} onChange={up('monthly_capacity')} placeholder="เช่น 500 กก." /></Field>
-            <Field label="แหล่งวัตถุดิบ" className="span-3">{combo('raw_source', [{ value: 'ปลูกเอง/ผลิตเอง', group: 'ตัวเลือกทั่วไป' }, { value: 'รับซื้อจากสมาชิก', group: 'ตัวเลือกทั่วไป' }, { value: 'รับซื้อจากเกษตรกรในพื้นที่', group: 'ตัวเลือกทั่วไป' }])}</Field>
-            <Field label="จุดเด่นของผลิตภัณฑ์" className="span-3"><input className="input" value={f.highlights} onChange={up('highlights')} /></Field>
-            <Field label="วิธีการผลิตโดยย่อ" className="span-6"><textarea className="textarea" value={f.method} onChange={up('method')} /></Field>
+            <legend><Icon name="storefront" />ช่องทางการจำหน่าย</legend>
+            <p className="muted span-6 repeat-help">เลือกได้มากกว่า 1 ช่องทาง</p>
+            <div className="field span-3"><span>ออนไลน์</span>
+              <ChoiceList options={ONLINE} value={f.online_channels} onChange={set('online_channels')} detailAll detailPlaceholder="ชื่อบัญชี / ลิงก์" otherPlaceholder="ระบุช่องทางและลิงก์" />
+            </div>
+            <div className="field span-3"><span>ออนไซต์</span>
+              <ChoiceList options={OFFLINE} value={f.offline_channels} onChange={set('offline_channels')} detailAll detailPlaceholder="ชื่อสถานที่จำหน่าย" otherPlaceholder="ระบุสถานที่จำหน่าย" />
+            </div>
           </fieldset>
 
           <fieldset className="group">
-            <legend>มาตรฐานและช่องทางจำหน่าย</legend>
-            <Field label="ผลิตภัณฑ์ที่ได้รับการรับรองมาตรฐาน" className="span-3">{combo('certified_products', productItems, true)}</Field>
-            <Field label="มาตรฐานและการรับรองที่ได้รับ" className="span-3">{combo('standards', ['OTOP', 'อย.', 'มผช.', 'GAP', 'Organic Thailand', 'GI', 'ฮาลาล'].map(v => ({ value: v, group: 'มาตรฐานที่พบบ่อย' })), true, 'เช่น OTOP, อย., มผช., GAP')}</Field>
-            <Field label="สถานที่จำหน่าย" className="span-6">{combo('sales_place', ['หน้าร้าน', 'ตลาดชุมชน', 'งาน OTOP / งานแสดงสินค้า', 'ร้านค้าในจังหวัด'].map(v => ({ value: v, group: 'ตัวเลือกทั่วไป' })), false, 'เช่น หน้าร้าน ตลาดชุมชน')}</Field>
-            <Field label="ช่องทางจำหน่ายออนไลน์" className="span-3">{combo('online_channel', ['Facebook', 'LINE', 'TikTok', 'Shopee', 'Lazada'].map(v => ({ value: v, group: 'ช่องทางที่พบบ่อย' })), true, 'เช่น Facebook, TikTok, Shopee')}</Field>
-            <Field label="ลิงก์ช่องทางออนไลน์" className="span-3"><input className="input" type="url" value={f.online_link} onChange={up('online_link')} placeholder="https://" /></Field>
+            <legend><Icon name="support_agent" />ปัญหา อุปสรรค และความต้องการสนับสนุน</legend>
+            <div className="field span-3"><span>ปัญหาและอุปสรรค <em>(เลือกได้หลายข้อ)</em></span>
+              <ChoiceList options={PROBLEMS} value={f.problem_list} onChange={set('problem_list')} otherPlaceholder="ระบุปัญหา" />
+            </div>
+            <div className="field span-3"><span>ความต้องการสนับสนุน <em>(เลือกได้หลายข้อ)</em></span>
+              <ChoiceList options={SUPPORTS} value={f.support_list} onChange={set('support_list')} otherPlaceholder="ระบุสิ่งที่ต้องการ" />
+            </div>
+            <Field label="รายละเอียดปัญหาเพิ่มเติม" className="span-3"><textarea className="textarea" value={f.problem_detail} onChange={up('problem_detail')} /></Field>
+            <Field label="รายละเอียดความต้องการเพิ่มเติม" className="span-3"><textarea className="textarea" value={f.support_detail} onChange={up('support_detail')} placeholder="สิ่งที่ต้องการให้จังหวัดหรือหน่วยงานสนับสนุน" /></Field>
           </fieldset>
 
           <fieldset className="group">
-            <legend>ปัญหาและผู้กรอก</legend>
-            <Field label="ปัญหา อุปสรรค และความต้องการสนับสนุน" className="span-6"><textarea className="textarea" value={f.problems} onChange={up('problems')} /></Field>
-            <Field label="ชื่อผู้กรอก / หน่วยงาน" error={errors.updated_by} required className="span-4"><input className="input" value={f.updated_by || ''} onChange={up('updated_by')} autoComplete="name" /></Field>
+            <legend><Icon name="badge" />ผู้กรอกข้อมูล</legend>
+            <Field label="ชื่อ – นามสกุล" error={errors.reporter_name} required className="span-3"><input className="input" value={f.reporter_name} onChange={up('reporter_name')} autoComplete="name" /></Field>
+            <Field label="หน่วยงาน" error={errors.reporter_org} required className="span-3">
+              {lid => <Combobox labelledBy={lid} value={f.reporter_org} onChange={set('reporter_org')} options={orgOpts} placeholder="เลือกหรือพิมพ์ชื่อหน่วยงาน" emptyText="พิมพ์ชื่อหน่วยงานในช่องค้นหา" />}
+            </Field>
+            <Field label="ตำแหน่ง" className="span-3"><input className="input" value={f.reporter_position} onChange={up('reporter_position')} autoComplete="organization-title" /></Field>
+            <Field label="เบอร์โทรศัพท์ติดต่อ" className="span-3"><input className="input" type="tel" value={f.reporter_phone} onChange={up('reporter_phone')} placeholder="08x-xxx-xxxx" /></Field>
+            <Field label="วันที่กรอกข้อมูล" className="span-3"><input className="input" type="date" value={f.entry_date} onChange={up('entry_date')} max={today} /></Field>
+            <Field label="ปรับปรุงข้อมูลล่าสุด" className="span-3" help="ระบบบันทึกให้อัตโนมัติเมื่อกดบันทึก">
+              <input className="input" readOnly value={existing?.updated_at ? when(existing.updated_at) : 'ยังไม่เคยบันทึก'} tabIndex={-1} />
+            </Field>
           </fieldset>
         </div>
 
@@ -160,7 +293,12 @@ export default function EnterpriseForm() {
             <Link className="btn btn-quiet" to="/entry/records?tab=enterprises" onClick={draft.clear}>ยกเลิก</Link>
             {existing && <button type="button" className="btn btn-danger" onClick={del} disabled={saving}><Icon name="delete" />ลบกลุ่มนี้</button>}
           </div>
-          {existing && <div className="summary"><span>รายงานของกลุ่มนี้: <b>{reportCount} รายการ</b></span></div>}
+          <div className="summary">
+            <span>ผลิตภัณฑ์: <b>{f.items.length} รายการ</b></span>
+            <span>มีการรับรอง: <b>{f.items.filter(it => certifiedIds.has(it.id)).length} ผลิตภัณฑ์</b></span>
+            <span>รายการรับรองทั้งหมด: <b>{f.certs.length} รายการ</b></span>
+            {existing && <span>รายงานของกลุ่มนี้: <b>{reportCount} รายการ</b></span>}
+          </div>
         </aside>
       </form>
     </>

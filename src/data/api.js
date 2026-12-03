@@ -61,7 +61,7 @@ function demoLoad() {
     const raw = localStorage.getItem(LS_KEY);
     if (raw) return JSON.parse(raw);
   } catch { /* storage unavailable: fall back to fresh seed */ }
-  const db = { products: seed.products, enterprises: seed.enterprises, reports: sampleReports(seed.enterprises) };
+  const db = { products: seed.products, enterprises: seed.enterprises, items: [], certs: [], reports: sampleReports(seed.enterprises) };
   demoSave(db);
   return db;
 }
@@ -74,20 +74,21 @@ export function resetDemo() {
   try { localStorage.removeItem(LS_KEY); } catch { /* ignore */ }
 }
 
-const PREFIX = { products: 'P', enterprises: 'E', reports: 'R' };
+const PREFIX = { products: 'P', enterprises: 'E', items: 'I', certs: 'C', reports: 'R' };
+export const newId = table => PREFIX[table] + Math.random().toString(16).slice(2, 10);
 let demoDb = null;
 
 /* ---------- Public API ---------- */
 
 export async function loadAll() {
-  if (DEMO) { demoDb = demoLoad(); return structuredClone(demoDb); }
+  if (DEMO) { demoDb = { items: [], certs: [], ...demoLoad() }; return structuredClone(demoDb); }
   return gasGet();
 }
 
 export async function upsert(table, record) {
   if (!DEMO) return (await gasPost({ action: 'upsert', table, record })).record;
   const rec = { ...record, updated_at: new Date().toISOString() };
-  if (!rec.id) rec.id = PREFIX[table] + Math.random().toString(16).slice(2, 10);
+  if (!rec.id) rec.id = newId(table);
   const list = demoDb[table];
   const i = list.findIndex(x => x.id === rec.id);
   if (i >= 0) list[i] = rec; else list.push(rec);
@@ -102,9 +103,28 @@ export async function bulkInsert(table, records) {
   return out;
 }
 
+/** Saves a group with all of its products and certifications; children not sent are removed. */
+export async function saveEnterprise(record, items, certs) {
+  if (!DEMO) {
+    const r = await gasPost({ action: 'saveEnterprise', record, items, certs });
+    return { record: r.record, items: r.items, certs: r.certs };
+  }
+  const rec = await upsert('enterprises', record);
+  const now = new Date().toISOString();
+  const kids = (table, rows) => {
+    const out = rows.map((r, i) => ({ ...r, id: r.id || newId(table), enterprise_id: rec.id, sort: String(i + 1), updated_at: now }));
+    demoDb[table] = [...demoDb[table].filter(x => x.enterprise_id !== rec.id), ...out];
+    return out;
+  };
+  const res = { record: rec, items: kids('items', items), certs: kids('certs', certs) };
+  demoSave(demoDb);
+  return res;
+}
+
 export async function remove(table, id) {
   if (!DEMO) { await gasPost({ action: 'delete', table, id }); return; }
   demoDb[table] = demoDb[table].filter(x => x.id !== id);
+  if (table === 'enterprises') for (const t of ['items', 'certs']) demoDb[t] = demoDb[t].filter(x => x.enterprise_id !== id);
   demoSave(demoDb);
 }
 

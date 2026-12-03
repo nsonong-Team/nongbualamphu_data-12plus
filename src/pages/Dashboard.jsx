@@ -15,8 +15,7 @@ const VIEWS = [
 ];
 
 export default function Dashboard() {
-  const { products, enterprises, reports, productById, demo, years, enterpriseTag } = useData();
-  const gName = g => (enterpriseTag(g) ? `${g.name} (${enterpriseTag(g)})` : g.name);
+  const { products, enterprises, reports, productById, demo, years } = useData();
   const [params, setParams] = useSearchParams();
   const now = nowBE();
   const year = params.get('year') || String(now.year);
@@ -120,10 +119,10 @@ export default function Dashboard() {
           {VIEWS.map(v => <button key={v.id} role="tab" aria-selected={view === v.id} onClick={e => { set('view', v.id); }}><Icon name={v.icon} size={18} />{v.label}</button>)}
         </div>
         <div style={{ paddingTop: 20 }}>
-          {view === 'complete' && <Completeness {...{ products: productRows, groups, mon, month, lastMonth, year, product, onPick: m => set('month', String(m)), gName }} />}
+          {view === 'complete' && <Completeness {...{ products: productRows, groups, mon, month, lastMonth, year, product, onPick: m => set('month', String(m)) }} />}
           {view === 'district' && <Districts {...{ groups, byMonth, month, revOf }} />}
           {view === 'yearly' && <Yearly {...{ products: productRows, scoped, year, month, revOf }} />}
-          {view === 'missing' && <Missing {...{ groups, reportedNow, month, year, productById, gName }} />}
+          {view === 'missing' && <Missing {...{ groups, reportedNow, month, year, productById }} />}
           {view === 'forecast' && <Forecast {...{ rows: fcRows, productById, month }} />}
         </div>
       </section>
@@ -164,10 +163,10 @@ function MonthBars({ byMonth, counts, selected, lastMonth, onPick }) {
 }
 
 /* ---------- Signature: reporting-completeness ledger ---------- */
-function Completeness({ products, groups, mon, month, lastMonth, year, product, onPick, gName }) {
+function Completeness({ products, groups, mon, month, lastMonth, year, product, onPick }) {
   // rows are products, or the groups of one product when a product filter is set
   const rows = product
-    ? groups.map(g => ({ key: g.id, label: gName(g), sub: g.district, members: [g.id], link: g }))
+    ? groups.map(g => ({ key: g.id, label: g.name, sub: g.district, members: [g.id], link: g }))
     : products.map(p => ({ key: p.id, label: p.name, members: groups.filter(g => g.product_id === p.id).map(g => g.id) }));
   const rep = Array.from({ length: 12 }, (_, i) => new Set(mon.filter(r => n(r.month) === i + 1).map(r => r.enterprise_id)));
 
@@ -269,7 +268,7 @@ function Yearly({ products, scoped, year, month, revOf }) {
   );
 }
 
-function Missing({ groups, reportedNow, month, year, productById, gName }) {
+function Missing({ groups, reportedNow, month, year, productById }) {
   const todo = groups.filter(g => !reportedNow.has(g.id)).sort((a, b) => (a.product_id + a.name).localeCompare(b.product_id + b.name, 'th'));
   if (!groups.length) return <div className="empty"><b>ยังไม่มีกลุ่มในขอบเขตนี้</b></div>;
   if (!todo.length) return <div className="empty"><b>ทุกกลุ่มรายงาน{MONTHS[month - 1]}ครบแล้ว</b></div>;
@@ -279,7 +278,7 @@ function Missing({ groups, reportedNow, month, year, productById, gName }) {
       <ul className="todo">
         {todo.map(g => (
           <li key={g.id}>
-            <Link to={`/entry/report/new?period=monthly&enterprise=${g.id}&year=${year}&month=${month}`}>{gName(g)}</Link>
+            <Link to={`/entry/report/new?period=monthly&enterprise=${g.id}&year=${year}&month=${month}`}>{g.name}</Link>
             <span className="muted" style={{ whiteSpace: 'nowrap', fontSize: 13 }}>{productById[g.product_id]?.name}{g.district ? ` · ${g.district}` : ''}</span>
           </li>
         ))}

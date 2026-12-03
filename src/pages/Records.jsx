@@ -7,7 +7,7 @@ import { DISTRICTS, MONTHS, num, periodLabel, when } from '../lib/format.js';
 import { n } from '../lib/stats.js';
 
 export default function Records() {
-  const { reports, enterprises, products, productById, enterpriseById, years, enterpriseTag } = useData();
+  const { reports, enterprises, products, productById, enterpriseById, years, itemsOf, certsOf } = useData();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') === 'enterprises' ? 'enterprises' : 'reports';
   const tabRow = useRevealSelectedTab(tab);
@@ -32,9 +32,9 @@ export default function Records() {
   const entRows = useMemo(() => enterprises.filter(e => {
     if (product && e.product_id !== product) return false;
     if (district && e.district !== district) return false;
-    if (q && !`${e.name} ${e.address} ${e.processed_products} ${e.phone}`.toLowerCase().includes(q)) return false;
+    if (q && !`${e.name} ${e.address} ${itemsOf(e).map(it => it.name).join(' ')} ${e.phone}`.toLowerCase().includes(q)) return false;
     return true;
-  }), [enterprises, product, district, q]);
+  }), [enterprises, product, district, q, itemsOf]);
 
   const sortVal = (r, key) => {
     if (key === 'name') return tab === 'reports' ? enterpriseById[r.enterprise_id]?.name || '' : r.name;
@@ -118,7 +118,7 @@ export default function Records() {
                 const e = enterpriseById[r.enterprise_id];
                 return (
                   <tr key={r.id}>
-                    <td className="name">{e?.name || 'ไม่ทราบชื่อกลุ่ม'}<span className="meta">{productById[r.product_id]?.name}{enterpriseTag(e) ? ` · ${enterpriseTag(e)}` : ''}{e?.district ? ` · อ.${e.district}` : ''}</span></td>
+                    <td className="name">{e?.name || 'ไม่ทราบชื่อกลุ่ม'}<span className="meta">{productById[r.product_id]?.name}{e?.district ? ` · อ.${e.district}` : ''}</span></td>
                     <td className="nowrap" data-label="ช่วงเวลา:">{periodLabel(r)} {r.period === 'yearly' && <span className="pill gold">รายปี</span>}</td>
                     <td data-label="ผลิตภัณฑ์:">{r.item || '—'}</td>
                     <td className="r nowrap" data-label="ปริมาณ:">{num(r.quantity)} <span className="muted">{r.unit}</span></td>
@@ -141,9 +141,9 @@ export default function Records() {
                   <td className="name">{e.name}<span className="meta">{productById[e.product_id]?.name}{e.address ? ` · ${e.address}` : ''}</span></td>
                   <td data-label="อำเภอ:">{e.district || '—'}</td>
                   <td className="nowrap" data-label="โทร:">{e.phone ? <a href={`tel:${e.phone.split(',')[0].replace(/[^0-9+]/g, '')}`}>{e.phone}</a> : '—'}</td>
-                  <td data-label="ผลิตภัณฑ์:">{e.processed_products || <span className="muted">ยังไม่กรอก</span>}</td>
+                  <td data-label="ผลิตภัณฑ์:">{itemsOf(e).length ? <>{itemsOf(e).map(it => it.name || 'ไม่ระบุชื่อ').join(', ')}{certsOf(e).length > 0 && <span className="meta">รับรอง {[...new Set(certsOf(e).map(c => c.standard))].join(', ')}</span>}</> : <span className="muted">ยังไม่กรอก</span>}</td>
                   <td className="r" data-label="จำนวนรายงาน:">{reportCount(e.id) || <span className="pill none">ยังไม่มี</span>}</td>
-                  <td className="act"><span className="act-row"><Link className="btn btn-sm" to={`/entry/enterprise/${e.id}`}><Icon name="edit" size={18} />แก้ไข</Link><Link className="btn btn-sm btn-quiet" to={`/entry/enterprise/new?copy=${e.id}`} title="คัดลอกข้อมูลกลุ่มนี้ไปกรอกเป็นผลิตภัณฑ์อีกรายการ" aria-label={`คัดลอก ${e.name} เป็นรายการใหม่`}><Icon name="content_copy" size={18} />คัดลอก</Link></span></td>
+                  <td className="act"><Link className="btn btn-sm" to={`/entry/enterprise/${e.id}`}><Icon name="edit" size={18} />แก้ไข</Link></td>
                 </tr>
               ))}
             </tbody>
