@@ -374,11 +374,27 @@ fieldset.group legend .ms { color: var(--gold-ink); }
 .repeat { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .repeat-head { display: flex; align-items: center; gap: 8px; font-family: var(--serif); font-size: 18px; font-weight: 600; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
 .repeat-head .ms { color: var(--gold-ink); }
-.repeat-head .count { margin-left: auto; font-family: var(--sans); }
+.repeat-head .count { margin-left: auto; font-family: var(--sans); white-space: nowrap; }
 .repeat-help { font-size: 14px; margin-top: -6px; }
 fieldset.group.card { padding: 4px 18px 18px; border: 1px solid var(--rule-2); border-radius: var(--radius); background: var(--sheet); }
 fieldset.group.card legend.card-head { font-family: var(--sans); font-size: 15px; justify-content: space-between; border-bottom: 1px dashed var(--rule); padding: 10px 0 8px; margin-bottom: 2px; }
-.card-head > span { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.card-toggle { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 10px; padding: 4px 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.card-toggle:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 2px; }
+.card-chev { margin-top: 2px; color: var(--ink-3); transition: transform 0.15s; }
+.card.open .card-chev { transform: rotate(180deg); }
+.card-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.card-title { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; }
+.card-meta { color: var(--ink-3); font-size: 14px; font-weight: 400; overflow-wrap: anywhere; }
+fieldset.group.card.closed { padding-bottom: 4px; }
+fieldset.group.card.closed legend.card-head { border-bottom: 0; margin-bottom: 0; }
+fieldset.group.card.closed:hover { border-color: var(--ink-3); }
+.repeat, fieldset.group { scroll-margin-top: 100px; }
+.form-nav { gap: 0; }
+.form-nav button { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 0; background: none; border: 0; border-bottom: 1px solid var(--rule); color: var(--ink-2); font: inherit; text-align: left; cursor: pointer; }
+.form-nav button:hover { color: var(--ink); }
+.form-nav button b { font-size: 13px; background: var(--navy-100); color: var(--ink-2); border-radius: 999px; padding: 1px 8px; }
+.form-nav-note { font-size: 13px; color: var(--ink-3); padding-top: 8px; }
+@media (max-width: 640px) { .hide-sm { display: none; } }
 .btn-add { align-self: stretch; border-style: dashed; color: var(--ink-2); }
 .btn-add:hover:not(:disabled) { border-color: var(--gold); color: var(--ink); background: var(--gold-soft); }
 .err-block { color: var(--bad); font-size: 14px; }

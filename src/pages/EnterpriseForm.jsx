@@ -24,6 +24,28 @@ const CERT = { item_id: '', standard: '', cert_no: '', issued_date: '', expiry_d
 const LEGACY = ['processing_type', 'price', 'price_unit', 'raw_source', 'highlights', 'method', 'monthly_capacity',
   'online_channel', 'online_link', 'sales_place', 'problems'];
 
+/** "2029-01-14" → "14/01/2572" */
+const thaiDate = iso => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+  return m ? `${m[3]}/${m[2]}/${+m[1] + 543}` : '';
+};
+
+/** Header row of a foldable card: click to open/close, one-line summary while closed. */
+function CardHead({ open, onToggle, title, meta, badge, bad, onDelete, deleteLabel }) {
+  return (
+    <legend className="card-head">
+      <button type="button" className="card-toggle" aria-expanded={open} onClick={onToggle}>
+        <Icon name="expand_more" className="card-chev" />
+        <span className="card-text">
+          <span className="card-title">{title}{badge}{bad && <span className="pill bad">มีช่องที่ต้องแก้</span>}</span>
+          {!open && meta && <span className="card-meta">{meta}</span>}
+        </span>
+      </button>
+      <button type="button" className="btn btn-quiet btn-sm btn-danger" onClick={onDelete} aria-label={deleteLabel}><Icon name="delete" size={18} /><span className="hide-sm">ลบ</span></button>
+    </legend>
+  );
+}
+
 const pick = (src, shape) => Object.fromEntries(Object.keys(shape).map(k => [k, src?.[k] ?? shape[k]]));
 const blankItem = () => ({ id: newId('items'), ...ITEM });
 
@@ -47,6 +69,9 @@ export default function EnterpriseForm() {
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState('');
+  // one card open at a time; a brand-new form starts with its first product open
+  const [openItem, setOpenItem] = useState(existing ? null : initial.items[0]?.id);
+  const [openCert, setOpenCert] = useState(null);
   const { search } = useLocation();
   const draft = useDraft(existing ? `enterprise2:${id}` : `enterprise2:new${search}`, f, setF, initial);
 
@@ -54,12 +79,23 @@ export default function EnterpriseForm() {
   const set = k => v => setF(p => ({ ...p, [k]: v }));
   const setItem = (i, k) => v => setF(p => ({ ...p, items: p.items.map((x, j) => (j === i ? { ...x, [k]: v?.target ? v.target.value : v } : x)) }));
   const setCert = (i, k) => v => setF(p => ({ ...p, certs: p.certs.map((x, j) => (j === i ? { ...x, [k]: v?.target ? v.target.value : v } : x)) }));
-  const addItem = () => setF(p => ({ ...p, items: [...p.items, blankItem()] }));
+  const reveal = cardId => setTimeout(() => document.getElementById(cardId)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 30);
+  const addItem = () => {
+    const it = blankItem();
+    setF(p => ({ ...p, items: [...p.items, it] }));
+    setOpenItem(it.id);
+    reveal(`card-${it.id}`);
+  };
   const dropItem = i => setF(p => {
     const gone = p.items[i];
     return { ...p, items: p.items.filter((_, j) => j !== i), certs: p.certs.map(c => (c.item_id === gone.id ? { ...c, item_id: '' } : c)) };
   });
-  const addCert = () => setF(p => ({ ...p, certs: [...p.certs, { id: newId('certs'), ...CERT, item_id: p.items.length === 1 ? p.items[0].id : '' }] }));
+  const addCert = () => {
+    const c = { id: newId('certs'), ...CERT, item_id: f.items.length === 1 ? f.items[0].id : '' };
+    setF(p => ({ ...p, certs: [...p.certs, c] }));
+    setOpenCert(c.id);
+    reveal(`card-${c.id}`);
+  };
   const dropCert = i => setF(p => ({ ...p, certs: p.certs.filter((_, j) => j !== i) }));
 
   // choices offered from what every agency has already entered, this product's first
@@ -105,7 +141,12 @@ export default function EnterpriseForm() {
     if (!f.reporter_org.trim()) er.reporter_org = 'ระบุหน่วยงาน';
     setErrors(er);
     if (Object.keys(er).length) {
-      requestAnimationFrame(() => document.querySelector('.field.invalid, .err-block')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+      // open the first card that holds an error so it is not hidden while folded
+      const bi = f.items.findIndex((_, i) => er[`item${i}`] || er[`price${i}`]);
+      if (bi >= 0) setOpenItem(f.items[bi].id);
+      const bc = f.certs.findIndex((_, i) => er[`citem${i}`] || er[`cstd${i}`] || er[`cexp${i}`]);
+      if (bc >= 0) setOpenCert(f.certs[bc].id);
+      setTimeout(() => document.querySelector('.field.invalid, .err-block')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 30);
       return;
     }
     setSaving(true); setFailure('');
@@ -167,7 +208,7 @@ export default function EnterpriseForm() {
           <DraftNotice at={draft.restoredAt} onDiscard={draft.discard} />
           {failure && <div className="notice bad" role="alert"><Icon name="error" /><span className="grow">{failure}</span></div>}
 
-          <fieldset className="group">
+          <fieldset className="group" id="sec-group">
             <legend><Icon name="groups" />ข้อมูลกลุ่ม/ผู้ประกอบการ</legend>
             <Field label="ชื่อวิสาหกิจชุมชน / ผู้ประกอบการ" error={errors.name} required className="span-6">
               <input className="input" value={f.name} onChange={up('name')} placeholder="เช่น วิสาหกิจชุมชนกลุ่มข้าวคุณภาพบ้านข่าใหญ่" />
@@ -192,14 +233,16 @@ export default function EnterpriseForm() {
             <Field label="เบอร์โทรศัพท์ติดต่อ" className="span-2"><input className="input" type="tel" value={f.phone} onChange={up('phone')} placeholder="08x-xxx-xxxx" /></Field>
           </fieldset>
 
-          <section className="repeat" aria-labelledby="sec-items">
-            <h2 className="repeat-head" id="sec-items"><Icon name="inventory_2" />ข้อมูลผลิตภัณฑ์<span className="count">{f.items.length} รายการ</span></h2>
+          <section className="repeat" id="sec-items" aria-labelledby="sec-items-h">
+            <h2 className="repeat-head" id="sec-items-h"><Icon name="inventory_2" />ข้อมูลผลิตภัณฑ์<span className="count">{f.items.length} รายการ</span></h2>
             {errors.items && <p className="err-block">{errors.items}</p>}
             {f.items.map((it, i) => (
-              <fieldset className="group card" key={it.id}>
-                <legend className="card-head"><span>ผลิตภัณฑ์ที่ {i + 1}{it.name.trim() ? ` · ${it.name.trim()}` : ''}</span>
-                  <button type="button" className="btn btn-quiet btn-sm btn-danger" onClick={() => dropItem(i)} aria-label={`ลบผลิตภัณฑ์ที่ ${i + 1}`}><Icon name="delete" size={18} />ลบ</button>
-                </legend>
+              <fieldset className={`group card ${openItem === it.id ? 'open' : 'closed'}`} key={it.id} id={`card-${it.id}`}>
+                <CardHead open={openItem === it.id} onToggle={() => setOpenItem(openItem === it.id ? null : it.id)}
+                  title={`${i + 1}. ${it.name.trim() || 'ยังไม่ระบุชื่อผลิตภัณฑ์'}`}
+                  meta={[it.price && `${it.price} ${it.price_unit || 'บาท'}`, it.processing_type, it.raw_source].filter(Boolean).join(' · ') || 'ยังไม่กรอกรายละเอียด'}
+                  bad={!!(errors[`item${i}`] || errors[`price${i}`])} onDelete={() => dropItem(i)} deleteLabel={`ลบผลิตภัณฑ์ที่ ${i + 1}`} />
+                {openItem === it.id && <>
                 <Field label="ชื่อผลิตภัณฑ์" required error={errors[`item${i}`]} className="span-6">
                   {lid => <Combobox labelledBy={lid} value={it.name} onChange={setItem(i, 'name')} options={nameOpts} placeholder="เลือก หรือพิมพ์ชื่อผลิตภัณฑ์" />}
                 </Field>
@@ -216,21 +259,27 @@ export default function EnterpriseForm() {
                 </Field>
                 <Field label="จุดเด่นของผลิตภัณฑ์" className="span-6"><input className="input" value={it.highlights} onChange={setItem(i, 'highlights')} /></Field>
                 <Field label="วิธีการผลิตโดยย่อ" className="span-6"><textarea className="textarea" value={it.method} onChange={setItem(i, 'method')} /></Field>
+                </>}
               </fieldset>
             ))}
             <button type="button" className="btn btn-add" onClick={addItem}><Icon name="add" />เพิ่มผลิตภัณฑ์</button>
           </section>
 
-          <section className="repeat" aria-labelledby="sec-certs">
-            <h2 className="repeat-head" id="sec-certs"><Icon name="workspace_premium" />มาตรฐานและการรับรองผลิตภัณฑ์<span className="count">{f.certs.length} รายการ</span></h2>
+          <section className="repeat" id="sec-certs" aria-labelledby="sec-certs-h">
+            <h2 className="repeat-head" id="sec-certs-h"><Icon name="workspace_premium" />มาตรฐานและการรับรองผลิตภัณฑ์<span className="count">{f.certs.length} รายการ</span></h2>
             <p className="muted repeat-help">เลือกผลิตภัณฑ์จากด้านบน หนึ่งผลิตภัณฑ์เพิ่มการรับรองได้หลายรายการ</p>
             {f.certs.map((c, i) => {
               const expired = c.expiry_date && c.expiry_date < today;
+              const j = f.items.findIndex(it => it.id === c.item_id);
+              const isOpen = openCert === c.id;
               return (
-                <fieldset className="group card" key={c.id}>
-                  <legend className="card-head"><span>รายการรับรองที่ {i + 1}{expired && <span className="pill bad">หมดอายุแล้ว</span>}</span>
-                    <button type="button" className="btn btn-quiet btn-sm btn-danger" onClick={() => dropCert(i)} aria-label={`ลบรายการรับรองที่ ${i + 1}`}><Icon name="delete" size={18} />ลบ</button>
-                  </legend>
+                <fieldset className={`group card ${isOpen ? 'open' : 'closed'}`} key={c.id} id={`card-${c.id}`}>
+                  <CardHead open={isOpen} onToggle={() => setOpenCert(isOpen ? null : c.id)}
+                    title={`${i + 1}. ${c.standard.trim() || 'ยังไม่เลือกมาตรฐาน'}`}
+                    badge={expired && <span className="pill bad">หมดอายุแล้ว</span>}
+                    meta={[j >= 0 ? itemLabel(f.items[j], j) : 'ยังไม่เลือกผลิตภัณฑ์', c.cert_no && `เลขที่ ${c.cert_no}`, c.expiry_date && `หมดอายุ ${thaiDate(c.expiry_date)}`].filter(Boolean).join(' · ')}
+                    bad={!!(errors[`citem${i}`] || errors[`cstd${i}`] || errors[`cexp${i}`])} onDelete={() => dropCert(i)} deleteLabel={`ลบรายการรับรองที่ ${i + 1}`} />
+                  {isOpen && <>
                   <Field label="ผลิตภัณฑ์ที่ได้รับการรับรอง" error={errors[`citem${i}`]} className="span-3">
                     <select className="select" value={c.item_id} onChange={setCert(i, 'item_id')}>
                       <option value="">เลือกผลิตภัณฑ์</option>
@@ -243,13 +292,14 @@ export default function EnterpriseForm() {
                   <Field label="เลขที่ใบรับรอง / เลขทะเบียน" help="ถ้ามี" className="span-6"><input className="input" value={c.cert_no} onChange={setCert(i, 'cert_no')} /></Field>
                   <Field label="วันที่ได้รับการรับรอง" className="span-3"><input className="input" type="date" value={c.issued_date} onChange={setCert(i, 'issued_date')} max={today} /></Field>
                   <Field label="วันหมดอายุ" help="ถ้ามี" error={errors[`cexp${i}`]} className="span-3"><input className="input" type="date" value={c.expiry_date} onChange={setCert(i, 'expiry_date')} /></Field>
+                  </>}
                 </fieldset>
               );
             })}
             <button type="button" className="btn btn-add" onClick={addCert} disabled={!f.items.length}><Icon name="add" />เพิ่มมาตรฐาน/การรับรอง</button>
           </section>
 
-          <fieldset className="group">
+          <fieldset className="group" id="sec-sales">
             <legend><Icon name="storefront" />ช่องทางการจำหน่าย</legend>
             <p className="muted span-6 repeat-help">เลือกได้มากกว่า 1 ช่องทาง</p>
             <div className="field span-3"><span>ออนไลน์</span>
@@ -260,7 +310,7 @@ export default function EnterpriseForm() {
             </div>
           </fieldset>
 
-          <fieldset className="group">
+          <fieldset className="group" id="sec-problems">
             <legend><Icon name="support_agent" />ปัญหา อุปสรรค และความต้องการสนับสนุน</legend>
             <div className="field span-3"><span>ปัญหาและอุปสรรค <em>(เลือกได้หลายข้อ)</em></span>
               <ChoiceList options={PROBLEMS} value={f.problem_list} onChange={set('problem_list')} otherPlaceholder="ระบุปัญหา" />
@@ -272,7 +322,7 @@ export default function EnterpriseForm() {
             <Field label="รายละเอียดความต้องการเพิ่มเติม" className="span-3"><textarea className="textarea" value={f.support_detail} onChange={up('support_detail')} placeholder="สิ่งที่ต้องการให้จังหวัดหรือหน่วยงานสนับสนุน" /></Field>
           </fieldset>
 
-          <fieldset className="group">
+          <fieldset className="group" id="sec-reporter">
             <legend><Icon name="badge" />ผู้กรอกข้อมูล</legend>
             <Field label="ชื่อ – นามสกุล" error={errors.reporter_name} required className="span-3"><input className="input" value={f.reporter_name} onChange={up('reporter_name')} autoComplete="name" /></Field>
             <Field label="หน่วยงาน" error={errors.reporter_org} required className="span-3">
@@ -293,12 +343,21 @@ export default function EnterpriseForm() {
             <Link className="btn btn-quiet" to="/entry/records?tab=enterprises" onClick={draft.clear}>ยกเลิก</Link>
             {existing && <button type="button" className="btn btn-danger" onClick={del} disabled={saving}><Icon name="delete" />ลบกลุ่มนี้</button>}
           </div>
-          <div className="summary">
-            <span>ผลิตภัณฑ์: <b>{f.items.length} รายการ</b></span>
-            <span>มีการรับรอง: <b>{f.items.filter(it => certifiedIds.has(it.id)).length} ผลิตภัณฑ์</b></span>
-            <span>รายการรับรองทั้งหมด: <b>{f.certs.length} รายการ</b></span>
-            {existing && <span>รายงานของกลุ่มนี้: <b>{reportCount} รายการ</b></span>}
-          </div>
+          <nav className="summary form-nav" aria-label="ไปยังส่วนของฟอร์ม">
+            {[
+              ['sec-group', 'ข้อมูลกลุ่ม'],
+              ['sec-items', 'ผลิตภัณฑ์', `${f.items.length}`],
+              ['sec-certs', 'การรับรอง', `${f.certs.length}`],
+              ['sec-sales', 'ช่องทางจำหน่าย'],
+              ['sec-problems', 'ปัญหาและความต้องการ'],
+              ['sec-reporter', 'ผู้กรอกข้อมูล'],
+            ].map(([to, label, n]) => (
+              <button type="button" key={to} onClick={() => document.getElementById(to)?.scrollIntoView({ block: 'start', behavior: 'smooth' })}>
+                <span>{label}</span>{n !== undefined && <b>{n}</b>}
+              </button>
+            ))}
+            <span className="form-nav-note">มีการรับรอง {f.items.filter(it => certifiedIds.has(it.id)).length} จาก {f.items.length} ผลิตภัณฑ์{existing ? ` · รายงาน ${reportCount} รายการ` : ''}</span>
+          </nav>
         </aside>
       </form>
     </>
