@@ -5,11 +5,11 @@ import { newId } from '../data/api.js';
 import Icon from '../components/Icon.jsx';
 import Field from '../components/Field.jsx';
 import Combobox, { historyOptions, mergeOptions } from '../components/Combobox.jsx';
-import { ChoiceList, SelectOther, showOther, tidyOther } from '../components/Choices.jsx';
+import { ChoiceList, SelectOther } from '../components/Choices.jsx';
 import DraftNotice from '../components/DraftNotice.jsx';
 import { useDraft } from '../lib/draft.js';
 import { DISTRICTS, when } from '../lib/format.js';
-import { OFFLINE, ONLINE, PROBLEMS, PROCESSING, RAW_SOURCES, STANDARDS, SUPPORTS, legacyLists, tidyList, todayISO } from '../lib/enterprise.js';
+import { OFFLINE, ONLINE, PROBLEMS, OTHER, PROCESSING, RAW_SOURCES, STANDARDS, SUPPORTS, legacyLists, showChoices, tidyList, toChoices, todayISO } from '../lib/enterprise.js';
 
 const REPORTER_KEY = 'nbl12plus-reporter-v2';
 const remembered = () => {
@@ -46,6 +46,9 @@ function CardHead({ open, onToggle, title, meta, badge, bad, onDelete, deleteLab
   );
 }
 
+const PROCESSING_OPTS = [...PROCESSING, OTHER];
+const RAW_OPTS = [...RAW_SOURCES, OTHER];
+
 const pick = (src, shape) => Object.fromEntries(Object.keys(shape).map(k => [k, src?.[k] ?? shape[k]]));
 const blankItem = () => ({ id: newId('items'), ...ITEM });
 
@@ -60,7 +63,8 @@ export default function EnterpriseForm() {
     ? { id: existing.id, ...pick({ ...existing, ...legacyLists(existing) }, GROUP),
       // older records have no reporter details: offer this browser's last ones
       ...(existing.reporter_name ? {} : { reporter_name: me.name || '', reporter_org: me.org || '', reporter_position: me.position || '', reporter_phone: me.phone || '' }),
-      items: itemsOf(existing).map(it => ({ id: it.id, ...pick(it, ITEM) })),
+      items: itemsOf(existing).map(it => ({ id: it.id, ...pick(it, ITEM),
+        processing_type: toChoices(it.processing_type, PROCESSING_OPTS), raw_source: toChoices(it.raw_source, RAW_OPTS) })),
       certs: certsOf(existing).map(c => ({ id: c.id, ...pick(c, CERT) })) }
     : { ...GROUP, product_id: params.get('product') || '', entry_date: todayISO(),
       reporter_name: me.name || '', reporter_org: me.org || '', reporter_position: me.position || '', reporter_phone: me.phone || '',
@@ -155,7 +159,7 @@ export default function EnterpriseForm() {
     const items = f.items.map(it => {
       const nid = /^(legacy-|new-)/.test(it.id) ? newId('items') : it.id;
       idMap[it.id] = nid;
-      return { ...it, id: nid, name: it.name.trim(), processing_type: tidyOther(it.processing_type, PROCESSING), raw_source: tidyOther(it.raw_source, RAW_SOURCES) };
+      return { ...it, id: nid, name: it.name.trim(), processing_type: tidyList(it.processing_type), raw_source: tidyList(it.raw_source) };
     });
     const certs = f.certs.filter(c => c.standard.trim())
       .map(c => ({ ...c, id: c.id.startsWith('legacy-') ? newId('certs') : c.id, item_id: idMap[c.item_id] || c.item_id, standard: c.standard.trim() }));
@@ -241,7 +245,7 @@ export default function EnterpriseForm() {
               <fieldset className={`group card ${openItem === it.id ? 'open' : 'closed'}`} key={it.id} id={`card-${it.id}`}>
                 <CardHead open={openItem === it.id} onToggle={() => setOpenItem(openItem === it.id ? null : it.id)}
                   title={`${i + 1}. ${it.name.trim() || 'ยังไม่ระบุชื่อผลิตภัณฑ์'}`}
-                  meta={[it.price && `${it.price} ${it.price_unit || 'บาท'}`, showOther(it.processing_type, PROCESSING), showOther(it.raw_source, RAW_SOURCES)].filter(Boolean).join(' · ') || 'ยังไม่กรอกรายละเอียด'}
+                  meta={[it.price && `${it.price} ${it.price_unit || 'บาท'}`, showChoices(it.processing_type), showChoices(it.raw_source)].filter(Boolean).join(' · ') || 'ยังไม่กรอกรายละเอียด'}
                   bad={!!(errors[`item${i}`] || errors[`price${i}`])} onDelete={() => dropItem(i)} deleteLabel={`ลบผลิตภัณฑ์ที่ ${i + 1}`} />
                 {openItem === it.id && <>
                 <Field label="ชื่อผลิตภัณฑ์" required error={errors[`item${i}`]} className="span-6">
@@ -252,12 +256,12 @@ export default function EnterpriseForm() {
                   {lid => <Combobox labelledBy={lid} value={it.price_unit} onChange={setItem(i, 'price_unit')} options={unitOpts} placeholder="เช่น บาท/ถุง" />}
                 </Field>
                 <Field label="กำลังผลิตเฉลี่ย/เดือน" className="span-2"><input className="input" value={it.monthly_capacity} onChange={setItem(i, 'monthly_capacity')} placeholder="เช่น 500 กก." /></Field>
-                <Field label="รูปแบบการแปรรูป" className="span-3">
-                  {lid => <SelectOther labelledBy={lid} value={it.processing_type} onChange={setItem(i, 'processing_type')} options={PROCESSING} placeholder="เลือกรูปแบบ" otherPlaceholder="ระบุรูปแบบการแปรรูป" />}
-                </Field>
-                <Field label="แหล่งวัตถุดิบ" className="span-3">
-                  {lid => <SelectOther labelledBy={lid} value={it.raw_source} onChange={setItem(i, 'raw_source')} options={RAW_SOURCES} placeholder="เลือกแหล่งวัตถุดิบ" otherPlaceholder="ระบุแหล่งวัตถุดิบ" />}
-                </Field>
+                <div className="field span-3"><span>รูปแบบการแปรรูป <em>(เลือกได้หลายข้อ)</em></span>
+                  <ChoiceList options={PROCESSING_OPTS} value={it.processing_type} onChange={setItem(i, 'processing_type')} detailAll detailPlaceholder="รายละเอียดเพิ่มเติม (ถ้ามี)" otherPlaceholder="ระบุรูปแบบการแปรรูป" />
+                </div>
+                <div className="field span-3"><span>แหล่งวัตถุดิบ <em>(เลือกได้หลายข้อ)</em></span>
+                  <ChoiceList options={RAW_OPTS} value={it.raw_source} onChange={setItem(i, 'raw_source')} detailAll detailPlaceholder="รายละเอียดเพิ่มเติม (ถ้ามี)" otherPlaceholder="ระบุแหล่งวัตถุดิบ" />
+                </div>
                 <Field label="จุดเด่นของผลิตภัณฑ์" className="span-6"><input className="input" value={it.highlights} onChange={setItem(i, 'highlights')} /></Field>
                 <Field label="วิธีการผลิตโดยย่อ" className="span-6"><textarea className="textarea" value={it.method} onChange={setItem(i, 'method')} /></Field>
                 </>}

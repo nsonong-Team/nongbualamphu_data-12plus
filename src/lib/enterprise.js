@@ -32,6 +32,34 @@ export function tidyList(text) {
   return encodeList(list.filter((x, i) => x.detail || !list.some((y, j) => y.label === x.label && (y.detail || j < i))));
 }
 
+/**
+ * Reads any earlier way a product's processing / raw source was stored into the tick-list format:
+ * a single choice ("คั่ว"), a choice with rows ("คั่ว: a | b"), typed text ("ตากแห้ง | บดผง") or old free text.
+ * Rows that are not a known choice belong to the choice before them, or to อื่น ๆ.
+ */
+export function toChoices(text, options) {
+  let last = null;
+  const out = [];
+  const bare = s => s.replace(/\s/g, '');
+  for (const x of decodeList(text)) {
+    const known = options.find(o => bare(o) === bare(x.label)); // "ปลูกเอง/ผลิตเอง" = "ปลูกเอง / ผลิตเอง"
+    if (known) { last = known; out.push({ ...x, label: known }); continue; }
+    const detail = x.detail ? `${x.label}: ${x.detail}` : x.label;
+    out.push({ label: last || OTHER, detail });
+  }
+  return encodeList(out);
+}
+
+/** One-line summary of a tick list: "คั่ว (สด, คั่วกลาง), บดผง". */
+export function showChoices(text) {
+  const groups = new Map();
+  for (const x of decodeList(text)) {
+    if (!groups.has(x.label)) groups.set(x.label, []);
+    if (x.detail) groups.get(x.label).push(x.detail);
+  }
+  return [...groups].map(([label, d]) => (label === OTHER ? d.join(', ') || OTHER : d.length ? `${label} (${d.join(', ')})` : label)).join(', ');
+}
+
 /** Short text for tables: the "other" entry shows what was typed. */
 export function listLabels(text) {
   return [...new Set(decodeList(text).map(x => (x.label === OTHER && x.detail ? x.detail : x.label)))];
