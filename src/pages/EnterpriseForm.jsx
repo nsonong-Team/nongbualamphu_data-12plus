@@ -9,7 +9,7 @@ import { ChoiceList, SelectOther } from '../components/Choices.jsx';
 import DraftNotice from '../components/DraftNotice.jsx';
 import { useDraft } from '../lib/draft.js';
 import { DISTRICTS, when } from '../lib/format.js';
-import { OFFLINE, ONLINE, PROBLEMS, PROCESSING, RAW_SOURCES, STANDARDS, SUPPORTS, legacyLists, todayISO } from '../lib/enterprise.js';
+import { OFFLINE, ONLINE, PROBLEMS, PROCESSING, RAW_SOURCES, STANDARDS, SUPPORTS, legacyLists, tidyList, todayISO } from '../lib/enterprise.js';
 
 const REPORTER_KEY = 'nbl12plus-reporter-v2';
 const remembered = () => {
@@ -163,6 +163,7 @@ export default function EnterpriseForm() {
     const { items: _i, certs: _c, ...group } = f;
     const record = {
       ...group, name: f.name.trim(),
+      ...Object.fromEntries(['online_channels', 'offline_channels', 'problem_list', 'support_list'].map(k => [k, tidyList(f[k])])),
       updated_by: [f.reporter_name.trim(), f.reporter_org.trim()].filter(Boolean).join(' · '),
       // summary columns so the sheet still reads well on its own
       processed_products: items.map(it => it.name).join(', '),
@@ -303,10 +304,10 @@ export default function EnterpriseForm() {
             <legend><Icon name="storefront" />ช่องทางการจำหน่าย</legend>
             <p className="muted span-6 repeat-help">เลือกได้มากกว่า 1 ช่องทาง</p>
             <div className="field span-3"><span>ออนไลน์</span>
-              <ChoiceList options={ONLINE} value={f.online_channels} onChange={set('online_channels')} detailAll detailPlaceholder="ชื่อบัญชี / ลิงก์" otherPlaceholder="ระบุช่องทางและลิงก์" />
+              <ChoiceList options={ONLINE} value={f.online_channels} onChange={set('online_channels')} detailAll detailPlaceholder="ชื่อบัญชี / ลิงก์" otherPlaceholder="ระบุช่องทางและลิงก์" addLabel="เพิ่มบัญชี" />
             </div>
             <div className="field span-3"><span>ออนไซต์</span>
-              <ChoiceList options={OFFLINE} value={f.offline_channels} onChange={set('offline_channels')} detailAll detailPlaceholder="ชื่อสถานที่จำหน่าย" otherPlaceholder="ระบุสถานที่จำหน่าย" />
+              <ChoiceList options={OFFLINE} value={f.offline_channels} onChange={set('offline_channels')} detailAll detailPlaceholder="ชื่อสถานที่จำหน่าย" otherPlaceholder="ระบุสถานที่จำหน่าย" addLabel="เพิ่มสถานที่" />
             </div>
           </fieldset>
 

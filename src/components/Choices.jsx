@@ -1,33 +1,57 @@
 import { useId, useState } from 'react';
+import Icon from './Icon.jsx';
 import { OTHER, decodeList, encodeList } from '../lib/enterprise.js';
 
 /**
  * Tick-any list. "อื่น ๆ" always opens a text box; `detailAll` opens one under every ticked choice
- * (e.g. the page name for Facebook). Value is the sheet-readable text from encodeList.
+ * (e.g. the page name for Facebook). Each ticked choice can hold several rows (two shop fronts, two pages):
+ * they are stored as repeated entries, "หน้าร้าน…: ตลาดเช้า | หน้าร้าน…: ตัวเมือง".
  */
-export function ChoiceList({ options, value, onChange, detailAll = false, detailPlaceholder = 'ระบุรายละเอียด', otherPlaceholder = 'ระบุ' }) {
+export function ChoiceList({ options, value, onChange, detailAll = false, detailPlaceholder = 'ระบุรายละเอียด', otherPlaceholder = 'ระบุ', addLabel = 'เพิ่มอีก' }) {
   const list = decodeList(value);
-  const get = label => list.find(x => x.label === label);
+  const [focus, setFocus] = useState(null); // { label, k } of the row to focus once it appears
+  const order = l => options.indexOf(l);
+  const commit = next => onChange(encodeList(next.filter(x => options.includes(x.label)).sort((a, b) => order(a.label) - order(b.label))));
   const toggle = label => {
-    const next = get(label) ? list.filter(x => x.label !== label) : [...list, { label, detail: '' }];
-    onChange(encodeList(options.map(o => next.find(x => x.label === o)).filter(Boolean)));
+    const on = list.some(x => x.label === label);
+    commit(on ? list.filter(x => x.label !== label) : [...list, { label, detail: '' }]);
+    setFocus(on ? null : { label, k: 0 });
   };
-  const setDetail = (label, detail) => onChange(encodeList(list.map(x => (x.label === label ? { ...x, detail } : x))));
+  const addRow = label => {
+    const at = list.reduce((last, x, i) => (x.label === label ? i : last), -1) + 1;
+    commit([...list.slice(0, at), { label, detail: '' }, ...list.slice(at)]);
+    setFocus({ label, k: list.filter(x => x.label === label).length });
+  };
+  const setDetail = (i, detail) => commit(list.map((x, j) => (j === i ? { ...x, detail } : x)));
+  const removeRow = i => commit(list.filter((_, j) => j !== i));
   return (
     <ul className="choices-list">
       {options.map(o => {
-        const on = get(o);
+        const rows = list.map((x, i) => ({ ...x, i })).filter(x => x.label === o);
+        const on = rows.length > 0;
         const showDetail = on && (detailAll || o === OTHER);
+        const ph = o === OTHER ? otherPlaceholder : detailPlaceholder;
         return (
           <li key={o}>
             <label className="check">
-              <input type="checkbox" checked={!!on} onChange={() => toggle(o)} />
+              <input type="checkbox" checked={on} onChange={() => toggle(o)} />
               <span>{o}</span>
             </label>
-            {showDetail && (
-              <input className="input input-sm" value={on.detail} onChange={e => setDetail(o, e.target.value.replace(/\|/g, '/'))}
-                placeholder={o === OTHER ? otherPlaceholder : detailPlaceholder} aria-label={`${o}: ${o === OTHER ? otherPlaceholder : detailPlaceholder}`} autoFocus={o === OTHER && !on.detail} />
-            )}
+            {showDetail && <>
+              {rows.map((x, k) => (
+                <div className="choice-row" key={k}>
+                  <input className="input input-sm" value={x.detail} onChange={e => setDetail(x.i, e.target.value.replace(/\|/g, '/'))}
+                    placeholder={rows.length > 1 ? `${ph} (${k + 1})` : ph} aria-label={`${o}: ${ph} ${k + 1}`}
+                    autoFocus={focus?.label === o && focus.k === k} />
+                  {rows.length > 1 && (
+                    <button type="button" className="choice-x" onClick={() => removeRow(x.i)} aria-label={`ลบแถวที่ ${k + 1} ของ ${o}`}>
+                      <Icon name="close" size={18} />
+                    </button>
+                  )}
+                </div>
+              ))}
+              <button type="button" className="choice-add" onClick={() => addRow(o)}><Icon name="add" size={18} />{o === OTHER ? 'เพิ่มอีก' : addLabel}</button>
+            </>}
           </li>
         );
       })}

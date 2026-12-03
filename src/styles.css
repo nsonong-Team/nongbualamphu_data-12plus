@@ -404,7 +404,12 @@ fieldset.group.card.closed:hover { border-color: var(--ink-3); }
 .choices-list li { display: flex; flex-direction: column; gap: 4px; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; font-size: 15px; color: var(--ink); }
 .check input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--primary); cursor: pointer; }
-.input.input-sm { min-height: 38px; padding: 6px 10px; font-size: 15px; margin: 0 0 6px 30px; width: calc(100% - 30px); }
+.choice-row { display: flex; align-items: center; gap: 4px; margin: 0 0 6px 30px; }
+.input.input-sm { min-height: 38px; padding: 6px 10px; font-size: 15px; flex: 1; min-width: 0; }
+.choice-x { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: var(--radius); background: none; color: var(--ink-3); cursor: pointer; }
+.choice-x:hover { background: var(--bad-soft); color: var(--bad); }
+.choice-add { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; margin: -2px 0 8px 30px; padding: 4px 8px 4px 4px; border: 0; border-radius: var(--radius); background: none; color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.choice-add:hover { background: var(--gold-soft); color: var(--ink); }
 .select-other { display: flex; flex-direction: column; gap: 8px; }
 .input[readonly] { background: var(--paper-2); color: var(--ink-3); cursor: default; }
 .unit-row { display: flex; gap: 8px; }

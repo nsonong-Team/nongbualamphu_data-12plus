@@ -26,9 +26,15 @@ export function decodeList(text) {
 export function encodeList(list) {
   return list.map(x => (x.detail.trim() ? `${x.label}: ${x.detail.trim()}` : x.label)).join(' | ');
 }
+/** Before saving: drop blank extra rows, keeping one entry for a ticked choice with nothing typed. */
+export function tidyList(text) {
+  const list = decodeList(text);
+  return encodeList(list.filter((x, i) => x.detail || !list.some((y, j) => y.label === x.label && (y.detail || j < i))));
+}
+
 /** Short text for tables: the "other" entry shows what was typed. */
 export function listLabels(text) {
-  return decodeList(text).map(x => (x.label === OTHER && x.detail ? x.detail : x.label));
+  return [...new Set(decodeList(text).map(x => (x.label === OTHER && x.detail ? x.detail : x.label)))];
 }
 
 export const todayISO = () => {
