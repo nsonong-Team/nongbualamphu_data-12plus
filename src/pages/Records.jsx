@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useData } from '../data/store.jsx';
+import { listLabels } from '../lib/enterprise.js';
 import Icon from '../components/Icon.jsx';
 import { useRevealSelectedTab } from '../lib/tabs.js';
 import { DISTRICTS, MONTHS, num, periodLabel, when } from '../lib/format.js';
@@ -141,7 +142,7 @@ export default function Records() {
                   <td className="name">{e.name}<span className="meta">{productById[e.product_id]?.name}{e.address ? ` · ${e.address}` : ''}</span></td>
                   <td data-label="อำเภอ:">{e.district || '—'}</td>
                   <td className="nowrap" data-label="โทร:">{e.phone ? <a href={`tel:${e.phone.split(',')[0].replace(/[^0-9+]/g, '')}`}>{e.phone}</a> : '—'}</td>
-                  <td data-label="ผลิตภัณฑ์:">{itemsOf(e).length ? <>{itemsOf(e).map(it => it.name || 'ไม่ระบุชื่อ').join(', ')}{certsOf(e).length > 0 && <span className="meta">รับรอง {[...new Set(certsOf(e).map(c => c.standard))].join(', ')}</span>}</> : <span className="muted">ยังไม่กรอก</span>}</td>
+                  <td data-label="ผลิตภัณฑ์:">{itemsOf(e).length ? <>{itemsOf(e).map(it => it.name || 'ไม่ระบุชื่อ').join(', ')}{certsOf(e).length > 0 && <span className="meta">รับรอง {[...new Set(certsOf(e).flatMap(c => listLabels(c.standard)))].join(', ')}</span>}</> : <span className="muted">ยังไม่กรอก</span>}</td>
                   <td className="r" data-label="จำนวนรายงาน:">{reportCount(e.id) || <span className="pill none">ยังไม่มี</span>}</td>
                   <td className="act"><Link className="btn btn-sm" to={`/entry/enterprise/${e.id}`}><Icon name="edit" size={18} />แก้ไข</Link></td>
                 </tr>

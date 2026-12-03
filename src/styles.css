@@ -402,6 +402,9 @@ fieldset.group.card.closed:hover { border-color: var(--ink-3); }
 /* tick lists with "อื่น ๆ" */
 .choices-list { list-style: none; margin: 0; padding: 4px 0 0; display: flex; flex-direction: column; gap: 2px; }
 .choices-list li { display: flex; flex-direction: column; gap: 4px; }
+.choices-list.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+.choices-list.cols li:has(.choice-row) { grid-column: 1 / -1; }
+@media (max-width: 640px) { .choices-list.cols { grid-template-columns: minmax(0, 1fr); } }
 .check { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; font-size: 15px; color: var(--ink); }
 .check input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--primary); cursor: pointer; }
 .choice-row { display: flex; align-items: center; gap: 4px; margin: 0 0 6px 30px; }

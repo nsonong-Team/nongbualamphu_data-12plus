@@ -7,7 +7,7 @@ import { OTHER, decodeList, encodeList } from '../lib/enterprise.js';
  * (e.g. the page name for Facebook). Each ticked choice can hold several rows (two shop fronts, two pages):
  * they are stored as repeated entries, "หน้าร้าน…: ตลาดเช้า | หน้าร้าน…: ตัวเมือง".
  */
-export function ChoiceList({ options, value, onChange, detailAll = false, detailPlaceholder = 'ระบุรายละเอียด', otherPlaceholder = 'ระบุ', addLabel = 'เพิ่มอีก' }) {
+export function ChoiceList({ options, value, onChange, detailAll = false, detailPlaceholder = 'ระบุรายละเอียด', otherPlaceholder = 'ระบุ', addLabel = 'เพิ่มอีก', columns = false }) {
   const list = decodeList(value);
   const [focus, setFocus] = useState(null); // { label, k } of the row to focus once it appears
   const order = l => options.indexOf(l);
@@ -25,7 +25,7 @@ export function ChoiceList({ options, value, onChange, detailAll = false, detail
   const setDetail = (i, detail) => commit(list.map((x, j) => (j === i ? { ...x, detail } : x)));
   const removeRow = i => commit(list.filter((_, j) => j !== i));
   return (
-    <ul className="choices-list">
+    <ul className={`choices-list ${columns ? 'cols' : ''}`}>
       {options.map(o => {
         const rows = list.map((x, i) => ({ ...x, i })).filter(x => x.label === o);
         const on = rows.length > 0;

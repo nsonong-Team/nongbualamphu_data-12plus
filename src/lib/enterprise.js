@@ -37,15 +37,21 @@ export function tidyList(text) {
  * a single choice ("คั่ว"), a choice with rows ("คั่ว: a | b"), typed text ("ตากแห้ง | บดผง") or old free text.
  * Rows that are not a known choice belong to the choice before them, or to อื่น ๆ.
  */
-export function toChoices(text, options) {
+export function toChoices(text, options, { otherOnly = false } = {}) {
   let last = null;
   const out = [];
   const bare = s => s.replace(/\s/g, '');
   for (const x of decodeList(text)) {
     const known = options.find(o => bare(o) === bare(x.label)); // "ปลูกเอง/ผลิตเอง" = "ปลูกเอง / ผลิตเอง"
-    if (known) { last = known; out.push({ ...x, label: known }); continue; }
+    if (known) {
+      last = known;
+      // lists without detail rows: keep a typed detail visible under อื่น ๆ instead of hiding it
+      if (otherOnly && known !== OTHER && x.detail) out.push({ label: known, detail: '' }, { label: OTHER, detail: `${known}: ${x.detail}` });
+      else out.push({ ...x, label: known });
+      continue;
+    }
     const detail = x.detail ? `${x.label}: ${x.detail}` : x.label;
-    out.push({ label: last || OTHER, detail });
+    out.push({ label: otherOnly || !last ? OTHER : last, detail: otherOnly && last && last !== OTHER ? `${last}: ${detail}` : detail });
   }
   return encodeList(out);
 }

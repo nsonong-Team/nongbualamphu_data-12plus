@@ -5,11 +5,11 @@ import { newId } from '../data/api.js';
 import Icon from '../components/Icon.jsx';
 import Field from '../components/Field.jsx';
 import Combobox, { historyOptions, mergeOptions } from '../components/Combobox.jsx';
-import { ChoiceList, SelectOther } from '../components/Choices.jsx';
+import { ChoiceList } from '../components/Choices.jsx';
 import DraftNotice from '../components/DraftNotice.jsx';
 import { useDraft } from '../lib/draft.js';
 import { DISTRICTS, when } from '../lib/format.js';
-import { OFFLINE, ONLINE, PROBLEMS, OTHER, PROCESSING, RAW_SOURCES, STANDARDS, SUPPORTS, legacyLists, showChoices, tidyList, toChoices, todayISO } from '../lib/enterprise.js';
+import { OFFLINE, ONLINE, PROBLEMS, OTHER, PROCESSING, RAW_SOURCES, STANDARDS, SUPPORTS, legacyLists, listLabels, showChoices, tidyList, toChoices, todayISO } from '../lib/enterprise.js';
 
 const REPORTER_KEY = 'nbl12plus-reporter-v2';
 const remembered = () => {
@@ -48,6 +48,7 @@ function CardHead({ open, onToggle, title, meta, badge, bad, onDelete, deleteLab
 
 const PROCESSING_OPTS = [...PROCESSING, OTHER];
 const RAW_OPTS = [...RAW_SOURCES, OTHER];
+const STD_OPTS = [...STANDARDS, OTHER];
 
 const pick = (src, shape) => Object.fromEntries(Object.keys(shape).map(k => [k, src?.[k] ?? shape[k]]));
 const blankItem = () => ({ id: newId('items'), ...ITEM });
@@ -64,8 +65,8 @@ export default function EnterpriseForm() {
       // older records have no reporter details: offer this browser's last ones
       ...(existing.reporter_name ? {} : { reporter_name: me.name || '', reporter_org: me.org || '', reporter_position: me.position || '', reporter_phone: me.phone || '' }),
       items: itemsOf(existing).map(it => ({ id: it.id, ...pick(it, ITEM),
-        processing_type: toChoices(it.processing_type, PROCESSING_OPTS), raw_source: toChoices(it.raw_source, RAW_OPTS) })),
-      certs: certsOf(existing).map(c => ({ id: c.id, ...pick(c, CERT) })) }
+        processing_type: toChoices(it.processing_type, PROCESSING_OPTS, { otherOnly: true }), raw_source: toChoices(it.raw_source, RAW_OPTS, { otherOnly: true }) })),
+      certs: certsOf(existing).map(c => ({ id: c.id, ...pick(c, CERT), standard: toChoices(c.standard, STD_OPTS, { otherOnly: true }) })) }
     : { ...GROUP, product_id: params.get('product') || '', entry_date: todayISO(),
       reporter_name: me.name || '', reporter_org: me.org || '', reporter_position: me.position || '', reporter_phone: me.phone || '',
       items: [{ id: 'new-item-1', ...ITEM }], certs: [] };
@@ -138,7 +139,7 @@ export default function EnterpriseForm() {
       const touched = c.standard || c.cert_no || c.issued_date || c.expiry_date;
       if (!touched) return;
       if (!c.item_id) er[`citem${i}`] = 'เลือกผลิตภัณฑ์';
-      if (!c.standard.trim()) er[`cstd${i}`] = 'เลือกหรือระบุมาตรฐาน';
+      if (!listLabels(c.standard).length) er[`cstd${i}`] = 'เลือกหรือระบุมาตรฐานอย่างน้อย 1 ข้อ';
       if (c.issued_date && c.expiry_date && c.expiry_date < c.issued_date) er[`cexp${i}`] = 'วันหมดอายุต้องหลังวันที่ได้รับ';
     });
     if (!f.reporter_name.trim()) er.reporter_name = 'ระบุชื่อผู้กรอก';
@@ -161,8 +162,8 @@ export default function EnterpriseForm() {
       idMap[it.id] = nid;
       return { ...it, id: nid, name: it.name.trim(), processing_type: tidyList(it.processing_type), raw_source: tidyList(it.raw_source) };
     });
-    const certs = f.certs.filter(c => c.standard.trim())
-      .map(c => ({ ...c, id: c.id.startsWith('legacy-') ? newId('certs') : c.id, item_id: idMap[c.item_id] || c.item_id, standard: c.standard.trim() }));
+    const certs = f.certs.map(c => ({ ...c, standard: tidyList(c.standard) })).filter(c => listLabels(c.standard).length)
+      .map(c => ({ ...c, id: c.id.startsWith('legacy-') ? newId('certs') : c.id, item_id: idMap[c.item_id] || c.item_id }));
     const nameOf = Object.fromEntries(items.map(it => [it.id, it.name]));
     const { items: _i, certs: _c, ...group } = f;
     const record = {
@@ -172,7 +173,7 @@ export default function EnterpriseForm() {
       // summary columns so the sheet still reads well on its own
       processed_products: items.map(it => it.name).join(', '),
       certified_products: [...new Set(certs.map(c => nameOf[c.item_id]).filter(Boolean))].join(', '),
-      standards: [...new Set(certs.map(c => c.standard))].join(', '),
+      standards: [...new Set(certs.flatMap(c => listLabels(c.standard)))].join(', '),
       ...Object.fromEntries(LEGACY.map(k => [k, ''])),
     };
     try {
@@ -257,10 +258,10 @@ export default function EnterpriseForm() {
                 </Field>
                 <Field label="กำลังผลิตเฉลี่ย/เดือน" className="span-2"><input className="input" value={it.monthly_capacity} onChange={setItem(i, 'monthly_capacity')} placeholder="เช่น 500 กก." /></Field>
                 <div className="field span-3"><span>รูปแบบการแปรรูป <em>(เลือกได้หลายข้อ)</em></span>
-                  <ChoiceList options={PROCESSING_OPTS} value={it.processing_type} onChange={setItem(i, 'processing_type')} detailAll detailPlaceholder="รายละเอียดเพิ่มเติม (ถ้ามี)" otherPlaceholder="ระบุรูปแบบการแปรรูป" />
+                  <ChoiceList options={PROCESSING_OPTS} value={it.processing_type} onChange={setItem(i, 'processing_type')} otherPlaceholder="ระบุรูปแบบการแปรรูป" />
                 </div>
                 <div className="field span-3"><span>แหล่งวัตถุดิบ <em>(เลือกได้หลายข้อ)</em></span>
-                  <ChoiceList options={RAW_OPTS} value={it.raw_source} onChange={setItem(i, 'raw_source')} detailAll detailPlaceholder="รายละเอียดเพิ่มเติม (ถ้ามี)" otherPlaceholder="ระบุแหล่งวัตถุดิบ" />
+                  <ChoiceList options={RAW_OPTS} value={it.raw_source} onChange={setItem(i, 'raw_source')} otherPlaceholder="ระบุแหล่งวัตถุดิบ" />
                 </div>
                 <Field label="จุดเด่นของผลิตภัณฑ์" className="span-6"><input className="input" value={it.highlights} onChange={setItem(i, 'highlights')} /></Field>
                 <Field label="วิธีการผลิตโดยย่อ" className="span-6"><textarea className="textarea" value={it.method} onChange={setItem(i, 'method')} /></Field>
@@ -280,20 +281,21 @@ export default function EnterpriseForm() {
               return (
                 <fieldset className={`group card ${isOpen ? 'open' : 'closed'}`} key={c.id} id={`card-${c.id}`}>
                   <CardHead open={isOpen} onToggle={() => setOpenCert(isOpen ? null : c.id)}
-                    title={`${i + 1}. ${c.standard.trim() || 'ยังไม่เลือกมาตรฐาน'}`}
+                    title={`${i + 1}. ${showChoices(c.standard) || 'ยังไม่เลือกมาตรฐาน'}`}
                     badge={expired && <span className="pill bad">หมดอายุแล้ว</span>}
                     meta={[j >= 0 ? itemLabel(f.items[j], j) : 'ยังไม่เลือกผลิตภัณฑ์', c.cert_no && `เลขที่ ${c.cert_no}`, c.expiry_date && `หมดอายุ ${thaiDate(c.expiry_date)}`].filter(Boolean).join(' · ')}
                     bad={!!(errors[`citem${i}`] || errors[`cstd${i}`] || errors[`cexp${i}`])} onDelete={() => dropCert(i)} deleteLabel={`ลบรายการรับรองที่ ${i + 1}`} />
                   {isOpen && <>
-                  <Field label="ผลิตภัณฑ์ที่ได้รับการรับรอง" error={errors[`citem${i}`]} className="span-3">
+                  <Field label="ผลิตภัณฑ์ที่ได้รับการรับรอง" error={errors[`citem${i}`]} className="span-6">
                     <select className="select" value={c.item_id} onChange={setCert(i, 'item_id')}>
                       <option value="">เลือกผลิตภัณฑ์</option>
                       {f.items.map((it, j) => <option key={it.id} value={it.id}>{itemLabel(it, j)}</option>)}
                     </select>
                   </Field>
-                  <Field label="มาตรฐาน/การรับรอง" error={errors[`cstd${i}`]} className="span-3">
-                    {lid => <SelectOther labelledBy={lid} value={c.standard} onChange={setCert(i, 'standard')} options={STANDARDS} multi={false} placeholder="เลือกมาตรฐาน" otherPlaceholder="ระบุชื่อมาตรฐาน" />}
-                  </Field>
+                  <div className={`field span-6 ${errors[`cstd${i}`] ? 'invalid' : ''}`}><span>มาตรฐาน/การรับรอง <em>(เลือกได้หลายข้อ)</em></span>
+                    <ChoiceList options={STD_OPTS} value={c.standard} onChange={setCert(i, 'standard')} otherPlaceholder="ระบุชื่อมาตรฐาน" columns />
+                    {errors[`cstd${i}`] && <span className="err">{errors[`cstd${i}`]}</span>}
+                  </div>
                   <Field label="เลขที่ใบรับรอง / เลขทะเบียน" help="ถ้ามี" className="span-6"><input className="input" value={c.cert_no} onChange={setCert(i, 'cert_no')} /></Field>
                   <Field label="วันที่ได้รับการรับรอง" className="span-3"><input className="input" type="date" value={c.issued_date} onChange={setCert(i, 'issued_date')} max={today} /></Field>
                   <Field label="วันหมดอายุ" help="ถ้ามี" error={errors[`cexp${i}`]} className="span-3"><input className="input" type="date" value={c.expiry_date} onChange={setCert(i, 'expiry_date')} /></Field>
