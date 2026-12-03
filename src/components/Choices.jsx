@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import Icon from './Icon.jsx';
 import { OTHER, decodeList, encodeList } from '../lib/enterprise.js';
 
@@ -59,23 +59,50 @@ export function ChoiceList({ options, value, onChange, detailAll = false, detail
   );
 }
 
-/** Select from a fixed list, or pick "อื่น ๆ (ระบุ)" and type. The value is the chosen or typed text. */
-export function SelectOther({ value, onChange, options, placeholder = 'เลือก', otherPlaceholder = 'ระบุ', labelledBy }) {
+export const SEP = ' | ';
+
+/**
+ * Select from a fixed list, or pick "อื่น ๆ (ระบุ)" and type. The value is the chosen or typed text.
+ * With `multi`, the typed part can hold several rows, stored as "แบบที่หนึ่ง | แบบที่สอง".
+ */
+export function SelectOther({ value, onChange, options, placeholder = 'เลือก', otherPlaceholder = 'ระบุ', labelledBy, multi = true }) {
   const [forced, setForced] = useState(false);
-  const id = useId();
-  const isOther = forced || (value !== '' && value != null && !options.includes(value));
+  const [focusRow, setFocusRow] = useState(-1);
+  const v = value || '';
+  const isOther = forced || (v !== '' && !options.includes(v));
+  const rows = isOther ? (multi ? v.split(SEP) : [v]) : [];
+  const setRows = next => onChange(next.join(SEP));
   return (
     <div className="select-other">
-      <select className="select" aria-labelledby={labelledBy} value={isOther ? OTHER : value || ''}
+      <select className="select" aria-labelledby={labelledBy} value={isOther ? OTHER : v}
         onChange={e => {
-          const v = e.target.value;
-          if (v === OTHER) { setForced(true); onChange(''); } else { setForced(false); onChange(v); }
+          const x = e.target.value;
+          if (x === OTHER) { setForced(true); setFocusRow(0); onChange(''); } else { setForced(false); onChange(x); }
         }}>
         <option value="">{placeholder}</option>
         {options.map(o => <option key={o} value={o}>{o}</option>)}
         <option value={OTHER}>{OTHER} (ระบุ)</option>
       </select>
-      {isOther && <input id={id} className="input" value={value || ''} onChange={e => onChange(e.target.value)} placeholder={otherPlaceholder} aria-labelledby={labelledBy} autoFocus={forced && !value} />}
+      {rows.map((r, k) => (
+        <div className="choice-row flush" key={k}>
+          <input className="input" value={r} placeholder={rows.length > 1 ? `${otherPlaceholder} (${k + 1})` : otherPlaceholder}
+            aria-labelledby={labelledBy} autoFocus={k === focusRow}
+            onChange={e => setRows(rows.map((x, j) => (j === k ? e.target.value.replace(/\|/g, '/') : x)))} />
+          {rows.length > 1 && (
+            <button type="button" className="choice-x" onClick={() => setRows(rows.filter((_, j) => j !== k))} aria-label={`ลบแถวที่ ${k + 1}`}>
+              <Icon name="close" size={18} />
+            </button>
+          )}
+        </div>
+      ))}
+      {isOther && multi && (
+        <button type="button" className="choice-add flush" onClick={() => { setFocusRow(rows.length); setRows([...rows, '']); }}>
+          <Icon name="add" size={18} />เพิ่มอีก
+        </button>
+      )}
     </div>
   );
 }
+
+/** Before saving: drop blank rows of a SelectOther value. */
+export const tidyOther = text => String(text || '').split(SEP).map(x => x.trim()).filter(Boolean).join(SEP);

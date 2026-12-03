@@ -411,6 +411,8 @@ fieldset.group.card.closed:hover { border-color: var(--ink-3); }
 .choice-add { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; margin: -2px 0 8px 30px; padding: 4px 8px 4px 4px; border: 0; border-radius: var(--radius); background: none; color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .choice-add:hover { background: var(--gold-soft); color: var(--ink); }
 .select-other { display: flex; flex-direction: column; gap: 8px; }
+.choice-row.flush, .choice-add.flush { margin-left: 0; margin-bottom: 0; }
+.choice-add.flush { margin-top: -4px; }
 .input[readonly] { background: var(--paper-2); color: var(--ink-3); cursor: default; }
 .unit-row { display: flex; gap: 8px; }
 .unit-row .input:first-child { flex: 1 1 60%; }
