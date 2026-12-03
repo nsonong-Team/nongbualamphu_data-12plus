@@ -62,22 +62,47 @@ export function ChoiceList({ options, value, onChange, detailAll = false, detail
 export const SEP = ' | ';
 
 /**
- * Select from a fixed list, or pick "อื่น ๆ (ระบุ)" and type. The value is the chosen or typed text.
- * With `multi`, the typed part can hold several rows, stored as "แบบที่หนึ่ง | แบบที่สอง".
+ * "ไม่แปรรูป (ขายสด): ขายข้าวเปลือก | ขายในชุมชน" → { choice: 'ไม่แปรรูป (ขายสด)', rows: ['ขายข้าวเปลือก', 'ขายในชุมชน'] }
+ * Anything that is not one of the options is "อื่น ๆ" with the text as its rows.
  */
-export function SelectOther({ value, onChange, options, placeholder = 'เลือก', otherPlaceholder = 'ระบุ', labelledBy, multi = true }) {
+export function parseOther(value, options) {
+  const v = value || '';
+  if (!v) return { choice: '', rows: [] };
+  for (const o of options) {
+    if (v === o) return { choice: o, rows: [''] };
+    if (v.startsWith(`${o}: `)) return { choice: o, rows: v.slice(o.length + 2).split(SEP) };
+  }
+  return { choice: OTHER, rows: v.split(SEP) };
+}
+function encodeOther(choice, rows) {
+  if (!choice) return '';
+  if (choice === OTHER) return rows.join(SEP);
+  return rows.length === 1 && !rows[0] ? choice : `${choice}: ${rows.join(SEP)}`;
+}
+
+/**
+ * Select from a fixed list, or pick "อื่น ๆ (ระบุ)" and type.
+ * With `multi`, whatever is picked gets detail rows that can be added with "+ เพิ่มอีก"
+ * (for "อื่น ๆ" the rows are the typed values themselves).
+ */
+export function SelectOther({ value, onChange, options, placeholder = 'เลือก', otherPlaceholder = 'ระบุ', detailPlaceholder = 'รายละเอียดเพิ่มเติม (ถ้ามี)', labelledBy, multi = true }) {
   const [forced, setForced] = useState(false);
   const [focusRow, setFocusRow] = useState(-1);
-  const v = value || '';
-  const isOther = forced || (v !== '' && !options.includes(v));
-  const rows = isOther ? (multi ? v.split(SEP) : [v]) : [];
-  const setRows = next => onChange(next.join(SEP));
+  const parsed = multi ? parseOther(value, options)
+    : { choice: !value ? '' : options.includes(value) ? value : OTHER, rows: value && !options.includes(value) ? [value] : [] };
+  const choice = forced && !value ? OTHER : parsed.choice;
+  const rows = choice === OTHER && !parsed.rows.length ? [''] : choice === OTHER || multi ? parsed.rows : [];
+  const isOther = choice === OTHER;
+  const ph = isOther ? otherPlaceholder : detailPlaceholder;
+  const setRows = next => onChange(multi ? encodeOther(choice, next) : next[0] || '');
   return (
     <div className="select-other">
-      <select className="select" aria-labelledby={labelledBy} value={isOther ? OTHER : v}
+      <select className="select" aria-labelledby={labelledBy} value={choice}
         onChange={e => {
           const x = e.target.value;
-          if (x === OTHER) { setForced(true); setFocusRow(0); onChange(''); } else { setForced(false); onChange(x); }
+          setForced(x === OTHER);
+          setFocusRow(x === OTHER ? 0 : -1);
+          onChange(x === OTHER ? '' : x);
         }}>
         <option value="">{placeholder}</option>
         {options.map(o => <option key={o} value={o}>{o}</option>)}
@@ -85,7 +110,7 @@ export function SelectOther({ value, onChange, options, placeholder = 'เลื
       </select>
       {rows.map((r, k) => (
         <div className="choice-row flush" key={k}>
-          <input className="input" value={r} placeholder={rows.length > 1 ? `${otherPlaceholder} (${k + 1})` : otherPlaceholder}
+          <input className="input" value={r} placeholder={rows.length > 1 ? `${ph} (${k + 1})` : ph}
             aria-labelledby={labelledBy} autoFocus={k === focusRow}
             onChange={e => setRows(rows.map((x, j) => (j === k ? e.target.value.replace(/\|/g, '/') : x)))} />
           {rows.length > 1 && (
@@ -95,7 +120,7 @@ export function SelectOther({ value, onChange, options, placeholder = 'เลื
           )}
         </div>
       ))}
-      {isOther && multi && (
+      {choice && multi && (
         <button type="button" className="choice-add flush" onClick={() => { setFocusRow(rows.length); setRows([...rows, '']); }}>
           <Icon name="add" size={18} />เพิ่มอีก
         </button>
@@ -104,5 +129,17 @@ export function SelectOther({ value, onChange, options, placeholder = 'เลื
   );
 }
 
-/** Before saving: drop blank rows of a SelectOther value. */
-export const tidyOther = text => String(text || '').split(SEP).map(x => x.trim()).filter(Boolean).join(SEP);
+/** Before saving: drop blank detail rows of a SelectOther value. */
+export function tidyOther(value, options) {
+  const { choice, rows } = parseOther(value, options);
+  const kept = rows.map(x => x.trim()).filter(Boolean);
+  return choice === OTHER ? kept.join(SEP) : encodeOther(choice, kept.length ? kept : ['']);
+}
+
+/** Short text for summaries: "ไม่แปรรูป (ขายสด) (ขายข้าวเปลือก, ขายในชุมชน)". */
+export function showOther(value, options) {
+  const { choice, rows } = parseOther(value, options);
+  const kept = rows.map(x => x.trim()).filter(Boolean);
+  if (choice === OTHER) return kept.join(', ');
+  return kept.length ? `${choice} (${kept.join(', ')})` : choice;
+}

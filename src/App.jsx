@@ -12,6 +12,12 @@ import NewRecord from './pages/NewRecord.jsx';
 import ReportForm from './pages/ReportForm.jsx';
 import EnterpriseForm from './pages/EnterpriseForm.jsx';
 
+// a new mount per group (and for "new"), so moving from one group's form to another never carries its fields over
+function EnterpriseFormFresh() {
+  const { pathname, search } = useLocation();
+  return <EnterpriseForm key={pathname + search} />;
+}
+
 export default function App() {
   const { status, error, reload, demo } = useData();
   const { theme, toggle } = useTheme();
@@ -67,7 +73,7 @@ export default function App() {
             <Route path="/entry/records" element={<Records />} />
             <Route path="/entry/new" element={<NewRecord />} />
             <Route path="/entry/report/:id" element={<ReportForm />} />
-            <Route path="/entry/enterprise/:id" element={<EnterpriseForm />} />
+            <Route path="/entry/enterprise/:id" element={<EnterpriseFormFresh />} />
             <Route path="*" element={<div className="state">ไม่พบหน้านี้ <NavLink to="/">กลับหน้าแรก</NavLink></div>} />
           </Routes>
         )}

@@ -5,7 +5,7 @@ import { newId } from '../data/api.js';
 import Icon from '../components/Icon.jsx';
 import Field from '../components/Field.jsx';
 import Combobox, { historyOptions, mergeOptions } from '../components/Combobox.jsx';
-import { ChoiceList, SEP, SelectOther, tidyOther } from '../components/Choices.jsx';
+import { ChoiceList, SelectOther, showOther, tidyOther } from '../components/Choices.jsx';
 import DraftNotice from '../components/DraftNotice.jsx';
 import { useDraft } from '../lib/draft.js';
 import { DISTRICTS, when } from '../lib/format.js';
@@ -155,7 +155,7 @@ export default function EnterpriseForm() {
     const items = f.items.map(it => {
       const nid = /^(legacy-|new-)/.test(it.id) ? newId('items') : it.id;
       idMap[it.id] = nid;
-      return { ...it, id: nid, name: it.name.trim(), processing_type: tidyOther(it.processing_type), raw_source: tidyOther(it.raw_source) };
+      return { ...it, id: nid, name: it.name.trim(), processing_type: tidyOther(it.processing_type, PROCESSING), raw_source: tidyOther(it.raw_source, RAW_SOURCES) };
     });
     const certs = f.certs.filter(c => c.standard.trim())
       .map(c => ({ ...c, id: c.id.startsWith('legacy-') ? newId('certs') : c.id, item_id: idMap[c.item_id] || c.item_id, standard: c.standard.trim() }));
@@ -241,7 +241,7 @@ export default function EnterpriseForm() {
               <fieldset className={`group card ${openItem === it.id ? 'open' : 'closed'}`} key={it.id} id={`card-${it.id}`}>
                 <CardHead open={openItem === it.id} onToggle={() => setOpenItem(openItem === it.id ? null : it.id)}
                   title={`${i + 1}. ${it.name.trim() || 'ยังไม่ระบุชื่อผลิตภัณฑ์'}`}
-                  meta={[it.price && `${it.price} ${it.price_unit || 'บาท'}`, it.processing_type.split(SEP).filter(Boolean).join(', '), it.raw_source.split(SEP).filter(Boolean).join(', ')].filter(Boolean).join(' · ') || 'ยังไม่กรอกรายละเอียด'}
+                  meta={[it.price && `${it.price} ${it.price_unit || 'บาท'}`, showOther(it.processing_type, PROCESSING), showOther(it.raw_source, RAW_SOURCES)].filter(Boolean).join(' · ') || 'ยังไม่กรอกรายละเอียด'}
                   bad={!!(errors[`item${i}`] || errors[`price${i}`])} onDelete={() => dropItem(i)} deleteLabel={`ลบผลิตภัณฑ์ที่ ${i + 1}`} />
                 {openItem === it.id && <>
                 <Field label="ชื่อผลิตภัณฑ์" required error={errors[`item${i}`]} className="span-6">
