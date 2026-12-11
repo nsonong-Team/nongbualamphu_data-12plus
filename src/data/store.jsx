@@ -35,6 +35,20 @@ export function DataProvider({ children }) {
     return saved;
   }, []);
 
+  /** Saves several rows of one table in a single request (e.g. a year of monthly reports). */
+  const saveMany = useCallback(async (table, records) => {
+    const saved = await api.bulkInsert(table, records);
+    setDb(prev => {
+      const list = prev[table].slice();
+      for (const r of saved) {
+        const i = list.findIndex(x => x.id === r.id);
+        if (i >= 0) list[i] = r; else list.push(r);
+      }
+      return { ...prev, [table]: list };
+    });
+    return saved;
+  }, []);
+
   const saveEnterprise = useCallback(async (record, items, certs) => {
     const res = await api.saveEnterprise(record, items, certs);
     const id = res.record.id;
@@ -76,8 +90,8 @@ export function DataProvider({ children }) {
     const certMap = byOwner([...db.certs].sort((a, b) => a.sort - b.sort));
     const itemsOf = e => (e ? itemMap[e.id] || legacyItems(e) : []);
     const certsOf = e => (e ? certMap[e.id] || (itemMap[e.id] ? [] : legacyCerts(e, itemsOf(e))) : []);
-    return { ...db, years, itemsOf, certsOf, saveEnterprise, status, error, reload, save, remove: removeRec, importSeed, productById, enterpriseById, demo: api.DEMO };
-  }, [db, status, error, reload, save, saveEnterprise, removeRec, importSeed]);
+    return { ...db, years, itemsOf, certsOf, saveEnterprise, saveMany, status, error, reload, save, remove: removeRec, importSeed, productById, enterpriseById, demo: api.DEMO };
+  }, [db, status, error, reload, save, saveMany, saveEnterprise, removeRec, importSeed]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

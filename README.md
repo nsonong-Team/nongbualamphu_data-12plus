@@ -42,6 +42,16 @@ npm run dev
 3. (ไม่บังคับ) ถ้าจะใช้ Web App ตัวอื่น ไปที่ **Settings → Secrets and variables → Actions → Variables** แล้วเพิ่มตัวแปร `VITE_GAS_URL`
 4. ทุกครั้งที่ push ขึ้น `main` เว็บจะ build และ deploy ใหม่อัตโนมัติ ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml))
 
+## อัปเดต v1.2 (ธ.ค. 2569): พิกัดแผนที่และรูปกลุ่ม — ต้อง Deploy Apps Script ใหม่
+
+เว็บเวอร์ชันนี้เพิ่มคอลัมน์ `map_link`, `photo_url` ในชีต enterprises และคำสั่งอัปโหลดรูป (เก็บใน Google Drive โฟลเดอร์ "12Plus+ รูปกลุ่มผู้ประกอบการ")
+ต้องอัปเดตโค้ด Apps Script ครั้งเดียว ไม่อย่างนั้นพิกัด/รูปจะไม่ถูกบันทึก
+
+1. เปิด Google Sheet → ส่วนขยาย → Apps Script → วางโค้ดจาก `apps-script/Code.gs` ทับของเดิม → บันทึก
+2. เลือกฟังก์ชัน `setup` → Run → อนุญาตสิทธิ์ (ครั้งนี้จะขอสิทธิ์ Google Drive เพิ่ม สำหรับเก็บรูป)
+3. Deploy → **Manage deployments** → กดดินสอแก้ deployment เดิม → Version: **New version** → Deploy
+   (ใช้ deployment เดิม URL จะไม่เปลี่ยน ไม่ต้องแก้ VITE_GAS_URL)
+
 ## โครงสร้างข้อมูลใน Sheet
 
 | ชีต | เก็บอะไร |

@@ -17,7 +17,9 @@ var TABLES = {
     'updated_by', 'updated_at',
     // v1.1: one group, many products and certifications (see the items / certs tabs)
     'online_channels', 'offline_channels', 'problem_list', 'problem_detail', 'support_list', 'support_detail',
-    'reporter_name', 'reporter_org', 'reporter_position', 'reporter_phone', 'entry_date'],
+    'reporter_name', 'reporter_org', 'reporter_position', 'reporter_phone', 'entry_date',
+    // v1.2: map location and a photo of the group
+    'map_link', 'photo_url'],
   items: ['id', 'enterprise_id', 'name', 'price', 'price_unit', 'monthly_capacity', 'processing_type', 'raw_source',
     'highlights', 'method', 'sort', 'updated_at'],
   certs: ['id', 'enterprise_id', 'item_id', 'standard', 'cert_no', 'issued_date', 'expiry_date', 'sort', 'updated_at'],
@@ -100,6 +102,7 @@ function doGet() {
  * POST body (text/plain JSON):
  *   {action:'upsert'|'delete'|'bulk', table, record|records|id}
  *   {action:'saveEnterprise', record, items, certs} — the group and all its products/certifications in one go
+ *   {action:'uploadPhoto', data(base64), mime, name} → {url} — a group photo stored in Drive
  */
 function doPost(e) {
   var lock = LockService.getScriptLock();
@@ -107,6 +110,7 @@ function doPost(e) {
     lock.waitLock(20000);
     var body = JSON.parse(e.postData.contents);
     if (body.action === 'saveEnterprise') return json_(saveEnterprise_(body));
+    if (body.action === 'uploadPhoto') return json_(uploadPhoto_(body));
     var table = body.table;
     if (!TABLES[table]) throw new Error('ไม่รู้จักตาราง ' + table);
     if (body.action === 'upsert') return json_({ ok: true, record: upsert_(table, body.record) });
@@ -180,6 +184,25 @@ function saveEnterprise_(body) {
     items: replaceChildren_('items', rec.id, body.items || []),
     certs: replaceChildren_('certs', rec.id, body.certs || []),
   };
+}
+
+/**
+ * Saves a group photo (base64 JPEG/PNG from the web page) into a Drive folder shared as "anyone with the link can view",
+ * and returns an image URL the web pages can show. The first run after this update asks for Drive permission.
+ */
+var PHOTO_FOLDER = '12Plus+ รูปกลุ่มผู้ประกอบการ';
+function uploadPhoto_(body) {
+  var mime = String(body.mime || 'image/jpeg');
+  if (!/^image\/(jpeg|png|webp)$/.test(mime)) throw new Error('รองรับเฉพาะไฟล์รูป JPEG, PNG, WebP');
+  var bytes = Utilities.base64Decode(String(body.data || ''));
+  if (!bytes.length) throw new Error('ไม่มีข้อมูลรูป');
+  if (bytes.length > 4 * 1024 * 1024) throw new Error('รูปใหญ่เกิน 4 MB');
+  var it = DriveApp.getFoldersByName(PHOTO_FOLDER);
+  var folder = it.hasNext() ? it.next() : DriveApp.createFolder(PHOTO_FOLDER);
+  var name = String(body.name || 'group').replace(/[\\/:*?"<>|]/g, '').slice(0, 80) + '-' + new Date().getTime();
+  var file = folder.createFile(Utilities.newBlob(bytes, mime, name));
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return { ok: true, fileId: file.getId(), url: 'https://lh3.googleusercontent.com/d/' + file.getId() };
 }
 
 function remove_(table, id) {

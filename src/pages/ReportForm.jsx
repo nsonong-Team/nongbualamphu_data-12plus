@@ -5,6 +5,7 @@ import Icon from '../components/Icon.jsx';
 import Field from '../components/Field.jsx';
 import Combobox, { historyOptions, mergeOptions } from '../components/Combobox.jsx';
 import DraftNotice from '../components/DraftNotice.jsx';
+import ReportHistory from '../components/ReportHistory.jsx';
 import { useDraft } from '../lib/draft.js';
 import { MONTHS, YEARS, nowBE, num, when } from '../lib/format.js';
 
@@ -188,6 +189,8 @@ export default function ReportForm() {
               <input className="input" value={f.reporter} onChange={e => up('reporter', e.target.value)} placeholder="เช่น สมชาย ใจดี · สำนักงานเกษตรอำเภอ" autoComplete="name" />
             </Field>
           </fieldset>
+
+          <ReportHistory enterpriseId={f.enterprise_id} currentId={existing?.id} item={f.item} />
         </div>
 
         <aside className="form-side">

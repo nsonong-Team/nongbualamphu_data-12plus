@@ -7,6 +7,7 @@ import Field from '../components/Field.jsx';
 import Combobox, { historyOptions, mergeOptions } from '../components/Combobox.jsx';
 import { ChoiceList } from '../components/Choices.jsx';
 import DraftNotice from '../components/DraftNotice.jsx';
+import { MapInput, PhotoInput } from '../components/GroupMedia.jsx';
 import { useDraft } from '../lib/draft.js';
 import { DISTRICTS, when } from '../lib/format.js';
 import { OFFLINE, ONLINE, PROBLEMS, OTHER, PROCESSING, RAW_SOURCES, STANDARDS, SUPPORTS, legacyLists, listLabels, showChoices, tidyList, toChoices, todayISO } from '../lib/enterprise.js';
@@ -17,7 +18,7 @@ const remembered = () => {
 };
 const GROUP = { product_id: '', district: '', name: '', address: '', phone: '', online_channels: '', offline_channels: '',
   problem_list: '', problem_detail: '', support_list: '', support_detail: '',
-  reporter_name: '', reporter_org: '', reporter_position: '', reporter_phone: '', entry_date: '' };
+  reporter_name: '', reporter_org: '', reporter_position: '', reporter_phone: '', entry_date: '', map_link: '', photo_url: '' };
 const ITEM = { name: '', price: '', price_unit: '', monthly_capacity: '', processing_type: '', raw_source: '', highlights: '', method: '' };
 const CERT = { item_id: '', standard: '', cert_no: '', issued_date: '', expiry_date: '' };
 // older single-product columns, moved into products/certifications on save
@@ -237,6 +238,12 @@ export default function EnterpriseForm() {
             </Field>
             <Field label="ที่อยู่" className="span-4"><input className="input" value={f.address} onChange={up('address')} placeholder="บ้านเลขที่ หมู่ ตำบล" /></Field>
             <Field label="เบอร์โทรศัพท์ติดต่อ" className="span-2"><input className="input" type="tel" value={f.phone} onChange={up('phone')} placeholder="08x-xxx-xxxx" /></Field>
+            <Field label="พิกัด / ลิงก์แผนที่" className="span-6" help="เปิด Google Maps กดค้างที่ตำแหน่งกลุ่ม แล้วคัดลอกพิกัดหรือลิงก์มาวาง หรือกดใช้ตำแหน่งปัจจุบันเมื่ออยู่ที่กลุ่ม">
+              {lid => <MapInput labelledBy={lid} value={f.map_link} onChange={set('map_link')} />}
+            </Field>
+            <Field label="ภาพกลุ่ม/ผู้ประกอบการ" className="span-6">
+              {() => <PhotoInput value={f.photo_url} onChange={set('photo_url')} name={f.name || 'group'} />}
+            </Field>
           </fieldset>
 
           <section className="repeat" id="sec-items" aria-labelledby="sec-items-h">

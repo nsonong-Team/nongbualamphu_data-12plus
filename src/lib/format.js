@@ -32,3 +32,9 @@ export function when(iso) {
 }
 
 export const periodLabel = r => (r.period === 'yearly' ? `ปี ${r.year}` : `${MONTHS[+r.month - 1] || ''} ${r.year}`);
+
+/** Thumbnail of one of the 14 products (public/img/p01.webp … p14.webp). */
+export const productImg = pid => {
+  const n = String(pid || '').replace(/\D/g, '');
+  return n ? `${import.meta.env.BASE_URL}img/p${String(+n).padStart(2, '0')}.webp` : '';
+};

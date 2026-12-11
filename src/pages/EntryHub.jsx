@@ -54,6 +54,7 @@ export default function EntryHub() {
           <p>เลือกประเภทข้อมูลที่จะกรอก ช่องในฟอร์มตรงกับแบบรายงาน Excel เดิมทุกช่อง</p>
           <ul className="choice-list">
             <li><Link to="/entry/report/new?period=monthly"><Icon name="calendar_month" /><span><b>รายงานรายเดือน</b><small>ปริมาณ รายได้ และประมาณการเดือนถัดไป</small></span><Icon name="chevron_right" /></Link></li>
+            <li><Link to="/entry/backfill"><Icon name="table_rows" /><span><b>กรอกย้อนหลังหลายเดือน</b><small>กรอกทั้งปีของกลุ่มเดียวในตารางเดียว แก้ค่าที่เคยรายงานได้</small></span><Icon name="chevron_right" /></Link></li>
             <li><Link to="/entry/report/new?period=yearly"><Icon name="date_range" /><span><b>รายงานรายปี</b><small>ย้อนหลัง 3 ปี</small></span><Icon name="chevron_right" /></Link></li>
             <li><Link to="/entry/enterprise/new"><Icon name="group_add" /><span><b>เพิ่มกลุ่ม/ผู้ประกอบการ</b><small>ข้อมูลเครือข่ายสำหรับทำเนียบ</small></span><Icon name="chevron_right" /></Link></li>
           </ul>

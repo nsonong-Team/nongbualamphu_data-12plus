@@ -129,3 +129,10 @@ export async function remove(table, id) {
 }
 
 export { seed };
+
+/** Uploads a group photo (base64 without the data: prefix). Returns a URL to show it. */
+export async function uploadPhoto({ data, mime, name }) {
+  if (DEMO) return `data:${mime};base64,${data}`;
+  const r = await gasPost({ action: 'uploadPhoto', data, mime, name });
+  return r.url;
+}
