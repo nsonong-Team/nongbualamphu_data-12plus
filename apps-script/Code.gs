@@ -40,6 +40,8 @@ function ss_() {
 function setup() {
   var ss = ss_();
   Object.keys(TABLES).forEach(function (name) { sheet_(name); });
+  // สร้างโฟลเดอร์เก็บรูปกลุ่มไว้เลย เพื่อให้หน้าขออนุญาตขอสิทธิ์ Google Drive แบบเขียนได้ไปพร้อมกัน
+  photoFolder_();
   var first = ss.getSheetByName('Sheet1') || ss.getSheetByName('แผ่น1');
   if (first && ss.getSheets().length > 1) ss.deleteSheet(first);
 }
@@ -191,14 +193,18 @@ function saveEnterprise_(body) {
  * and returns an image URL the web pages can show. The first run after this update asks for Drive permission.
  */
 var PHOTO_FOLDER = '12Plus+ รูปกลุ่มผู้ประกอบการ';
+function photoFolder_() {
+  var it = DriveApp.getFoldersByName(PHOTO_FOLDER);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(PHOTO_FOLDER);
+}
+
 function uploadPhoto_(body) {
   var mime = String(body.mime || 'image/jpeg');
   if (!/^image\/(jpeg|png|webp)$/.test(mime)) throw new Error('รองรับเฉพาะไฟล์รูป JPEG, PNG, WebP');
   var bytes = Utilities.base64Decode(String(body.data || ''));
   if (!bytes.length) throw new Error('ไม่มีข้อมูลรูป');
   if (bytes.length > 4 * 1024 * 1024) throw new Error('รูปใหญ่เกิน 4 MB');
-  var it = DriveApp.getFoldersByName(PHOTO_FOLDER);
-  var folder = it.hasNext() ? it.next() : DriveApp.createFolder(PHOTO_FOLDER);
+  var folder = photoFolder_();
   var name = String(body.name || 'group').replace(/[\\/:*?"<>|]/g, '').slice(0, 80) + '-' + new Date().getTime();
   var file = folder.createFile(Utilities.newBlob(bytes, mime, name));
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
