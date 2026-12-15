@@ -8,7 +8,7 @@ import { DISTRICTS, MONTHS, num, periodLabel, when } from '../lib/format.js';
 import { n } from '../lib/stats.js';
 
 export default function Records() {
-  const { reports, enterprises, products, productById, enterpriseById, years, itemsOf, certsOf } = useData();
+  const { reports, enterprises, products, productById, enterpriseById, years, itemsOf, certsOf, editor } = useData();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') === 'enterprises' ? 'enterprises' : 'reports';
   const tabRow = useRevealSelectedTab(tab);
@@ -125,7 +125,7 @@ export default function Records() {
                     <td className="r nowrap" data-label="ปริมาณ:">{num(r.quantity)} <span className="muted">{r.unit}</span></td>
                     <td className="r" data-label="รายได้:">{num(r.revenue)}</td>
                     <td className="muted" data-label="แก้ไขโดย:">{r.reporter || 'ไม่ระบุ'}<span className="meta">{when(r.updated_at)}</span></td>
-                    <td className="act"><Link className="btn btn-sm" to={`/entry/report/${r.id}`}><Icon name="edit" size={18} />แก้ไข</Link></td>
+                    <td className="act"><Link className="btn btn-sm" to={`/entry/report/${r.id}`}>{editor ? <><Icon name="edit" size={18} />แก้ไข</> : <><Icon name="visibility" size={18} />ดู</>}</Link></td>
                   </tr>
                 );
               })}
@@ -144,7 +144,7 @@ export default function Records() {
                   <td className="nowrap" data-label="โทร:">{e.phone ? <a href={`tel:${e.phone.split(',')[0].replace(/[^0-9+]/g, '')}`}>{e.phone}</a> : '—'}</td>
                   <td data-label="ผลิตภัณฑ์:">{itemsOf(e).length ? <>{itemsOf(e).map(it => it.name || 'ไม่ระบุชื่อ').join(', ')}{certsOf(e).length > 0 && <span className="meta">รับรอง {[...new Set(certsOf(e).flatMap(c => listLabels(c.standard)))].join(', ')}</span>}</> : <span className="muted">ยังไม่กรอก</span>}</td>
                   <td className="r" data-label="จำนวนรายงาน:">{reportCount(e.id) || <span className="pill none">ยังไม่มี</span>}</td>
-                  <td className="act"><Link className="btn btn-sm" to={`/entry/enterprise/${e.id}`}><Icon name="edit" size={18} />แก้ไข</Link></td>
+                  <td className="act"><Link className="btn btn-sm" to={`/entry/enterprise/${e.id}`}>{editor ? <><Icon name="edit" size={18} />แก้ไข</> : <><Icon name="visibility" size={18} />ดู</>}</Link></td>
                 </tr>
               ))}
             </tbody>

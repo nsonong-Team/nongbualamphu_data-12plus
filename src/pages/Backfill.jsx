@@ -4,6 +4,7 @@ import { useData } from '../data/store.jsx';
 import Icon from '../components/Icon.jsx';
 import Field from '../components/Field.jsx';
 import Combobox, { historyOptions, mergeOptions } from '../components/Combobox.jsx';
+import { LockNotice } from '../components/Login.jsx';
 import { MONTHS, YEARS, nowBE, num } from '../lib/format.js';
 
 const UNITS = ['กิโลกรัม', 'ตัน', 'ถุง', 'ขวด', 'แพ็ค', 'ตัว', 'ผืน', 'ชิ้น', 'ต้น', 'ลิตร', 'ใบ'];
@@ -20,7 +21,7 @@ export default function Backfill() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
-  const { products, enterprises, reports, enterpriseById, productById, itemsOf, saveMany, remove } = useData();
+  const { products, enterprises, reports, enterpriseById, productById, itemsOf, saveMany, remove, editor } = useData();
   const now = nowBE();
   const prefE = enterpriseById[params.get('enterprise')];
 
@@ -76,10 +77,10 @@ export default function Backfill() {
   const rows = slots.map(s => {
     const q = clean(String(value(s.key, 'quantity'))), rv = clean(String(value(s.key, 'revenue'))), note = String(value(s.key, 'note'));
     const old = existing[s.key];
-    const unitMoved = !!old && q !== '' && unit != null && unit !== (old.unit || '');
+    const unitMoved = !!editor && !!old && q !== '' && unit != null && unit !== (old.unit || '');
     const changed = unitMoved || (!!edits[s.key] && (!old ? q !== '' || rv !== '' : q !== clean(old.quantity || '') || rv !== clean(old.revenue || '') || note !== (old.note || '')));
     const cleared = old && q === '' && rv === '';
-    return { ...s, q, rv, note, old, changed, cleared, filled: q !== '' || rv !== '' };
+    return { ...s, q, rv, note, old, changed, cleared, filled: q !== '' || rv !== '', ro: s.future || (!!old && !editor) };
   });
   const totalQ = rows.reduce((a, r) => a + (+r.q || 0), 0);
   const totalR = rows.reduce((a, r) => a + (+r.rv || 0), 0);
@@ -162,6 +163,7 @@ export default function Backfill() {
 
           <fieldset className="group group-table">
             <legend>{monthly ? `ผลผลิตและรายได้รายเดือน ปี ${year}` : 'ผลผลิตและรายได้รายปี'}</legend>
+            {ready && Object.keys(existing).length > 0 && <div className="span-6"><LockNotice what="แก้หรือลบเดือนที่รายงานไว้แล้ว (เดือนที่ยังว่างกรอกเพิ่มได้เลย)" /></div>}
             {!ready ? <div className="empty span-6"><b>เลือกสินค้าและกลุ่มก่อน</b>ตารางจะขึ้นพร้อมตัวเลขที่เคยรายงานไว้</div> : (
               <div className="tablewrap span-6">
                 <table className="ledger grid-entry">
@@ -170,17 +172,17 @@ export default function Backfill() {
                     {rows.map(r => (
                       <tr key={r.key} className={r.future ? 'off' : r.changed ? 'dirty' : ''}>
                         <th scope="row">{r.label}</th>
-                        <td><input className="input num" inputMode="decimal" aria-label={`ปริมาณ ${r.label}`} disabled={r.future}
+                        <td><input className="input num" inputMode="decimal" aria-label={`ปริมาณ ${r.label}`} disabled={r.ro}
                           value={value(r.key, 'quantity')} onChange={e => setCell(r.key, 'quantity', e.target.value)} placeholder={r.future ? '' : '0'} /></td>
-                        <td><input className="input num" inputMode="decimal" aria-label={`รายได้ ${r.label}`} disabled={r.future}
+                        <td><input className="input num" inputMode="decimal" aria-label={`รายได้ ${r.label}`} disabled={r.ro}
                           value={value(r.key, 'revenue')} onChange={e => setCell(r.key, 'revenue', e.target.value)} placeholder={r.future ? '' : '0'} /></td>
-                        <td><input className="input" aria-label={`หมายเหตุ ${r.label}`} disabled={r.future}
+                        <td><input className="input" aria-label={`หมายเหตุ ${r.label}`} disabled={r.ro}
                           value={value(r.key, 'note')} onChange={e => setCell(r.key, 'note', e.target.value)} /></td>
                         <td className="nowrap">
                           {errors[`row${r.key}`] ? <span className="pill bad">{errors[`row${r.key}`]}</span>
                             : r.future ? <span className="muted">ยังไม่ถึง</span>
                               : r.changed ? <span className="pill warn">{r.cleared ? 'จะลบ' : r.old ? 'แก้ไข' : 'ใหม่'}</span>
-                                : r.old ? <span className="pill ok">มีแล้ว</span> : <span className="muted">ว่าง</span>}
+                                : r.old ? <span className="pill ok">{editor ? 'มีแล้ว' : 'มีแล้ว · ล็อก'}</span> : <span className="muted">ว่าง</span>}
                         </td>
                       </tr>
                     ))}

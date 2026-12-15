@@ -8,7 +8,7 @@ const key = r => (+r.year || 0) * 100 + (r.period === 'monthly' ? +r.month || 0 
 
 /** ประวัติการรายงานของกลุ่มหนึ่ง ใช้ใต้ฟอร์มรายงาน เพื่อเทียบกับเดือนก่อน ๆ และกดไปแก้ได้ */
 export default function ReportHistory({ enterpriseId, currentId, item }) {
-  const { reports } = useData();
+  const { reports, editor } = useData();
   const [all, setAll] = useState(false);
   if (!enterpriseId) return null;
   const list = reports.filter(r => r.enterprise_id === enterpriseId).sort((a, b) => key(b) - key(a) || String(b.updated_at).localeCompare(String(a.updated_at)));
@@ -34,7 +34,7 @@ export default function ReportHistory({ enterpriseId, currentId, item }) {
                   <td className="r nowrap" data-label="รายได้:">{num(r.revenue)}</td>
                   <td data-label="ผู้กรอก:">{r.reporter || 'ไม่ระบุ'}<span className="meta">{when(r.updated_at)}</span></td>
                   <td className="act">{r.id === currentId ? <span className="pill gold">กำลังแก้</span>
-                    : <Link className="btn btn-sm" to={`/entry/report/${r.id}`}><Icon name="edit" size={18} />แก้ไข</Link>}</td>
+                    : <Link className="btn btn-sm" to={`/entry/report/${r.id}`}>{editor ? <><Icon name="edit" size={18} />แก้ไข</> : <><Icon name="visibility" size={18} />ดู</>}</Link>}</td>
                 </tr>
               ))}
             </tbody>

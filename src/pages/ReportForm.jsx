@@ -6,6 +6,7 @@ import Field from '../components/Field.jsx';
 import Combobox, { historyOptions, mergeOptions } from '../components/Combobox.jsx';
 import DraftNotice from '../components/DraftNotice.jsx';
 import ReportHistory from '../components/ReportHistory.jsx';
+import { LockNotice } from '../components/Login.jsx';
 import { useDraft } from '../lib/draft.js';
 import { MONTHS, YEARS, nowBE, num, when } from '../lib/format.js';
 
@@ -17,8 +18,9 @@ export default function ReportForm() {
   const { id } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { reports, products, enterprises, save, remove, productById, enterpriseById, itemsOf } = useData();
+  const { reports, products, enterprises, save, remove, productById, enterpriseById, itemsOf, editor } = useData();
   const existing = id !== 'new' ? reports.find(r => r.id === id) : null;
+  const locked = !!existing && !editor; // รายการเดิม: ดูได้ แต่แก้/ลบได้เมื่อเข้าสู่ระบบ
   const { year, month } = nowBE();
   const prefE = enterpriseById[params.get('enterprise')];
 
@@ -117,13 +119,15 @@ export default function ReportForm() {
         <h1>{existing ? 'แก้ไขรายงาน' : `รายงาน${monthly ? 'รายเดือน' : 'รายปี'}`}
           <span className="sub">{existing ? `แก้ไขล่าสุดโดย ${existing.reporter || 'ไม่ระบุ'} · ${when(existing.updated_at)}` : 'แบบรายงานข้อมูลการผลิตและรายได้'}</span></h1>
         <div className="seg" role="group" aria-label="ประเภทรายงาน">
-          <button type="button" aria-pressed={monthly} onClick={() => up('period', 'monthly')}>รายเดือน</button>
-          <button type="button" aria-pressed={!monthly} onClick={() => up('period', 'yearly')}>รายปี</button>
+          <button type="button" disabled={locked} aria-pressed={monthly} onClick={() => up('period', 'monthly')}>รายเดือน</button>
+          <button type="button" disabled={locked} aria-pressed={!monthly} onClick={() => up('period', 'yearly')}>รายปี</button>
         </div>
       </div>
 
       <form className="form" onSubmit={e => { e.preventDefault(); submit(false); }} noValidate>
         <div className="form-main">
+          {existing && <LockNotice />}
+          <fieldset className="lockwrap" disabled={locked}>
           <DraftNotice at={draft.restoredAt} onDiscard={draft.discard} />
           {savedNote && <div className="notice"><Icon name="check_circle" /><span className="grow">{savedNote}</span></div>}
           {failure && <div className="notice bad" role="alert"><Icon name="error" /><span className="grow">{failure}</span></div>}
@@ -190,15 +194,16 @@ export default function ReportForm() {
             </Field>
           </fieldset>
 
+          </fieldset>
           <ReportHistory enterpriseId={f.enterprise_id} currentId={existing?.id} item={f.item} />
         </div>
 
         <aside className="form-side">
           <div className="form-actions">
-            <button type="submit" className="btn btn-primary" disabled={saving}><Icon name="save" />{saving ? 'กำลังบันทึก…' : 'บันทึก'}</button>
+            <button type="submit" className="btn btn-primary" disabled={saving || locked}><Icon name="save" />{saving ? 'กำลังบันทึก…' : 'บันทึก'}</button>
             {!existing && <button type="button" className="btn" disabled={saving} onClick={() => submit(true)}><Icon name="playlist_add" />บันทึกแล้วกรอกกลุ่มถัดไป</button>}
             <Link className="btn btn-quiet" to="/entry/records?tab=reports" onClick={draft.clear}>ยกเลิก</Link>
-            {existing && <button type="button" className="btn btn-danger" onClick={del} disabled={saving}><Icon name="delete" />ลบรายงานนี้</button>}
+            {existing && <button type="button" className="btn btn-danger" onClick={del} disabled={saving || locked}><Icon name="delete" />ลบรายงานนี้</button>}
           </div>
           <div className="summary" aria-live="polite">
             <span>สินค้า: <b>{productById[f.product_id]?.name || '—'}</b></span>

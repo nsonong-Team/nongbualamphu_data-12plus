@@ -17,12 +17,49 @@ async function gasGet() {
   return body.data;
 }
 
+/* ---------- PIN for editing and deleting (checked by Apps Script on every write) ---------- */
+
+const PIN_KEY = 'nbl12plus-pin';
+let pin = (() => { try { return sessionStorage.getItem(PIN_KEY) || ''; } catch { return ''; } })();
+export const PIN_MESSAGES = {
+  PIN_REQUIRED: 'ต้องเข้าสู่ระบบด้วย PIN ก่อน จึงจะแก้ไขหรือลบข้อมูลได้',
+  PIN_WRONG: 'PIN ไม่ถูกต้อง',
+  PIN_LOCKED: 'ใส่ PIN ผิดหลายครั้ง ระบบล็อกไว้ 10 นาที ลองใหม่ภายหลัง',
+  PIN_NOT_SET: 'ผู้ดูแลยังไม่ได้ตั้ง PIN ในระบบ (Apps Script → Script properties → EDIT_PINS)',
+};
+/** Error whose message is readable Thai; .code keeps the server code (PIN_REQUIRED …). */
+function apiError(raw, fallback) {
+  const e = new Error(PIN_MESSAGES[raw] || raw || fallback);
+  e.code = PIN_MESSAGES[raw] ? raw : '';
+  return e;
+}
+export function setPin(p) {
+  pin = p || '';
+  try { if (pin) sessionStorage.setItem(PIN_KEY, pin); else sessionStorage.removeItem(PIN_KEY); } catch { /* ignore */ }
+}
+export const hasPin = () => !!pin;
+
 async function gasPost(payload) {
   // text/plain avoids a CORS preflight, which Apps Script web apps cannot answer.
-  const res = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
+  const res = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(pin ? { ...payload, pin } : payload) });
   const body = await res.json();
-  if (!body.ok) throw new Error(body.error || 'บันทึกไม่สำเร็จ');
+  if (!body.ok) throw apiError(body.error, 'บันทึกไม่สำเร็จ');
   return body;
+}
+
+/** Checks a PIN with the server; returns the holder's name. */
+export async function verifyPin(p) {
+  if (!/^\d{6}$/.test(p)) throw apiError('PIN_WRONG');
+  if (DEMO) return 'ผู้ทดสอบ (โหมดสาธิต)';
+  const res = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'verifyPin', pin: p }) });
+  const body = await res.json();
+  if (!body.ok) throw apiError(body.error, 'ตรวจ PIN ไม่สำเร็จ');
+  return body.name;
+}
+
+// demo mode imitates the server rule: changing or deleting an existing row needs a PIN
+function demoGuard(table, id) {
+  if (!pin && id && demoDb[table].some(x => x.id === id)) throw apiError('PIN_REQUIRED');
 }
 
 /* ---------- Demo mode: browser storage, labeled sample figures ---------- */
@@ -87,6 +124,7 @@ export async function loadAll() {
 
 export async function upsert(table, record) {
   if (!DEMO) return (await gasPost({ action: 'upsert', table, record })).record;
+  demoGuard(table, record.id);
   const rec = { ...record, updated_at: new Date().toISOString() };
   if (!rec.id) rec.id = newId(table);
   const list = demoDb[table];
@@ -98,6 +136,7 @@ export async function upsert(table, record) {
 
 export async function bulkInsert(table, records) {
   if (!DEMO) return (await gasPost({ action: 'bulk', table, records })).records;
+  records.forEach(r => demoGuard(table, r.id));
   const out = [];
   for (const r of records) out.push(await upsert(table, r));
   return out;
@@ -109,6 +148,7 @@ export async function saveEnterprise(record, items, certs) {
     const r = await gasPost({ action: 'saveEnterprise', record, items, certs });
     return { record: r.record, items: r.items, certs: r.certs };
   }
+  demoGuard('enterprises', record.id);
   const rec = await upsert('enterprises', record);
   const now = new Date().toISOString();
   const kids = (table, rows) => {
@@ -123,6 +163,7 @@ export async function saveEnterprise(record, items, certs) {
 
 export async function remove(table, id) {
   if (!DEMO) { await gasPost({ action: 'delete', table, id }); return; }
+  if (!pin) throw apiError('PIN_REQUIRED');
   demoDb[table] = demoDb[table].filter(x => x.id !== id);
   if (table === 'enterprises') for (const t of ['items', 'certs']) demoDb[t] = demoDb[t].filter(x => x.enterprise_id !== id);
   demoSave(demoDb);

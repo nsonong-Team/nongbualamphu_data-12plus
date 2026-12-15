@@ -611,3 +611,20 @@ button.cell, a.cell { cursor: pointer; }
 .photoinput .help { color: var(--ink-3); font-size: 13px; }
 .photoinput .err { color: var(--bad); font-size: 13px; }
 @media (max-width: 640px) { .photoinput { flex-direction: column; } .photoinput .frame { width: 100%; } }
+
+/* เข้าสู่ระบบด้วย PIN */
+fieldset.lockwrap { border: 0; padding: 0; margin: 0; min-width: 0; display: contents; }
+.login-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgb(255 255 255 / 0.25); background: transparent; color: #f1dfbd; border-radius: var(--radius); padding: 6px 12px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.login-btn:hover { border-color: var(--gold); }
+.who-chip { display: inline-flex; align-items: center; gap: 6px; color: #f1dfbd; font-size: 14px; white-space: nowrap; padding: 0 6px; }
+.who-chip .who-name { max-width: 12ch; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.linkbtn { border: 0; background: none; color: #c9cfdd; text-decoration: underline; font: inherit; font-size: 13px; cursor: pointer; padding: 4px; }
+.notice.lock { align-items: center; }
+.pin-dialog { border: 1px solid var(--rule-2); border-radius: var(--radius); background: var(--sheet); color: var(--ink); padding: 24px; width: min(420px, calc(100vw - 32px)); }
+.pin-dialog::backdrop { background: rgb(15 23 42 / 0.55); }
+.pin-dialog h2 { display: flex; align-items: center; gap: 8px; font-size: 20px; margin-bottom: 8px; }
+.pin-dialog h2 .ms { color: var(--gold-ink); }
+.pin-dialog p { color: var(--ink-2); font-size: 15px; margin-bottom: 16px; }
+.pin-input { font-size: 28px; letter-spacing: 0.5em; text-align: center; font-variant-numeric: tabular-nums; }
+.pin-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+@media (max-width: 640px) { .who-chip .who-name, .login-label { display: none; } .login-btn { padding: 6px 8px; } .who-chip { padding: 0 2px; gap: 2px; } }

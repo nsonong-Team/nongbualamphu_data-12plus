@@ -19,12 +19,16 @@ var TABLES = {
     'online_channels', 'offline_channels', 'problem_list', 'problem_detail', 'support_list', 'support_detail',
     'reporter_name', 'reporter_org', 'reporter_position', 'reporter_phone', 'entry_date',
     // v1.2: map location and a photo of the group
-    'map_link', 'photo_url'],
+    'map_link', 'photo_url',
+    // v1.3: who last edited with a PIN
+    'edited_by'],
   items: ['id', 'enterprise_id', 'name', 'price', 'price_unit', 'monthly_capacity', 'processing_type', 'raw_source',
     'highlights', 'method', 'sort', 'updated_at'],
   certs: ['id', 'enterprise_id', 'item_id', 'standard', 'cert_no', 'issued_date', 'expiry_date', 'sort', 'updated_at'],
   reports: ['id', 'enterprise_id', 'product_id', 'period', 'year', 'month', 'item', 'quantity', 'unit',
-    'revenue', 'forecast_next', 'note', 'reporter', 'updated_at'],
+    'revenue', 'forecast_next', 'note', 'reporter', 'updated_at',
+    // v1.3: source = easy (เว็บแจ้งยอดขายแบบง่าย) | open (เพิ่มโดยไม่เข้าสู่ระบบ) | staff (บันทึกโดยผู้มี PIN); edited_by = ชื่อเจ้าของ PIN
+    'source', 'edited_by'],
 };
 var PREFIX = { products: 'P', enterprises: 'E', items: 'I', certs: 'C', reports: 'R' };
 var CHILDREN = ['items', 'certs']; // rows that belong to one enterprise
@@ -105,19 +109,73 @@ function doGet() {
  *   {action:'upsert'|'delete'|'bulk', table, record|records|id}
  *   {action:'saveEnterprise', record, items, certs} — the group and all its products/certifications in one go
  *   {action:'uploadPhoto', data(base64), mime, name} → {url} — a group photo stored in Drive
+ *   {action:'verifyPin', pin} → {name} — ตรวจ PIN ตอนเข้าสู่ระบบ
+ * ทุกคำสั่งแนบ pin ได้ การแก้ไขแถวที่มีอยู่แล้วและการลบต้องมี PIN ถูกต้อง การเพิ่มแถวใหม่ไม่ต้องใช้ PIN
+ * ข้อยกเว้น: เว็บแจ้งยอดขายแบบง่าย (via:'easy') ทับรายงานที่ตัวเองส่งไว้ (source = easy) ได้โดยไม่ต้องมี PIN
  */
+
+/* ---------- PIN สำหรับแก้ไข/ลบ ----------
+ * ตั้งที่ Project Settings → Script properties → EDIT_PINS เช่น  สมชาย:482913, สมศรี:775120
+ * (ชื่อ:PIN 6 หลัก คั่นด้วย , หรือขึ้นบรรทัดใหม่) ไม่มีในโค้ด คนที่เห็นโค้ดบน GitHub จึงไม่รู้ PIN
+ * ถ้ายังไม่ตั้ง จะแก้ไข/ลบไม่ได้เลย (ปิดไว้ก่อนเพื่อความปลอดภัย)
+ */
+var MAX_FAILS = 10, LOCK_SECONDS = 600;
+
+function pins_() {
+  var raw = PropertiesService.getScriptProperties().getProperty('EDIT_PINS') || '';
+  var map = {};
+  raw.split(/[\n,;]+/).forEach(function (p) {
+    var m = /^\s*(.+?)\s*[:=]\s*(\d{6})\s*$/.exec(p);
+    if (m) map[m[2]] = m[1];
+  });
+  return map;
+}
+
+/** ชื่อเจ้าของ PIN หรือ throw PIN_REQUIRED / PIN_NOT_SET / PIN_LOCKED / PIN_WRONG */
+function editor_(pin) {
+  pin = String(pin || '').trim();
+  if (!pin) throw new Error('PIN_REQUIRED');
+  var cache = CacheService.getScriptCache();
+  var fails = +(cache.get('pin_fails') || 0);
+  if (fails >= MAX_FAILS) throw new Error('PIN_LOCKED');
+  var map = pins_();
+  if (!Object.keys(map).length) throw new Error('PIN_NOT_SET');
+  if (!map[pin]) { cache.put('pin_fails', String(fails + 1), LOCK_SECONDS); throw new Error('PIN_WRONG'); }
+  return map[pin];
+}
+
+/** แถวเดิมของ rec (ถ้ามี) และ throw PIN_REQUIRED ถ้าเป็นการแก้ไขที่ไม่มีสิทธิ์ */
+function guard_(table, rec, ctx) {
+  var t = sheet_(table), sh = t.sh, head = t.head;
+  var row = 0, old = null;
+  if (rec.id) {
+    var ids = sh.getRange(1, 1, Math.max(sh.getLastRow(), 1), 1).getValues().map(function (r) { return String(r[0]); });
+    row = ids.indexOf(String(rec.id)) + 1;
+    if (row > 1) old = obj_(head, sh.getRange(row, 1, 1, head.length).getValues()[0].map(String));
+  }
+  if (old && !ctx.who && !(table === 'reports' && ctx.via === 'easy' && old.source === 'easy')) throw new Error('PIN_REQUIRED');
+  return { t: t, row: old ? row : 0, old: old };
+}
 function doPost(e) {
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(20000);
     var body = JSON.parse(e.postData.contents);
-    if (body.action === 'saveEnterprise') return json_(saveEnterprise_(body));
+    // ผู้ที่ส่ง PIN มา: ตรวจก่อนทำอะไรทั้งหมด (PIN ผิด = ไม่ทำเลย)
+    var ctx = { who: body.pin ? editor_(body.pin) : '', via: body.via === 'easy' ? 'easy' : '' };
+    if (body.action === 'verifyPin') return json_({ ok: true, name: editor_(body.pin) });
+    if (body.action === 'saveEnterprise') return json_(saveEnterprise_(body, ctx));
     if (body.action === 'uploadPhoto') return json_(uploadPhoto_(body));
     var table = body.table;
     if (!TABLES[table]) throw new Error('ไม่รู้จักตาราง ' + table);
-    if (body.action === 'upsert') return json_({ ok: true, record: upsert_(table, body.record) });
-    if (body.action === 'bulk') return json_({ ok: true, records: (body.records || []).map(function (r) { return upsert_(table, r); }) });
+    if (body.action === 'upsert') return json_({ ok: true, record: upsert_(table, body.record || {}, ctx) });
+    if (body.action === 'bulk') {
+      var recs = body.records || [];
+      recs.forEach(function (r) { guard_(table, r, ctx); }); // ตรวจสิทธิ์ทุกแถวก่อน แล้วค่อยเขียน
+      return json_({ ok: true, records: recs.map(function (r) { return upsert_(table, r, ctx); }) });
+    }
     if (body.action === 'delete') {
+      if (!ctx.who) throw new Error('PIN_REQUIRED');
       remove_(table, body.id);
       if (table === 'enterprises') CHILDREN.forEach(function (t) { replaceChildren_(t, body.id, []); });
       return json_({ ok: true });
@@ -140,17 +198,16 @@ function obj_(head, line) {
   return out;
 }
 
-function upsert_(table, rec) {
-  var t = sheet_(table), sh = t.sh, head = t.head;
+function upsert_(table, rec, ctx) {
+  ctx = ctx || { who: '', via: '' };
+  var g = guard_(table, rec, ctx), sh = g.t.sh, head = g.t.head, row = g.row, old = g.old;
   if (head.indexOf('updated_at') >= 0) rec.updated_at = new Date().toISOString();
-  var ids = sh.getRange(1, 1, Math.max(sh.getLastRow(), 1), 1).getValues().map(function (r) { return String(r[0]); });
-  var row = rec.id ? ids.indexOf(String(rec.id)) + 1 : 0;
   if (!rec.id) rec.id = PREFIX[table] + Utilities.getUuid().slice(0, 8);
-  if (row > 1) {
-    // keep values of columns the caller did not send
-    var old = obj_(head, sh.getRange(row, 1, 1, head.length).getValues()[0].map(String));
-    Object.keys(old).forEach(function (k) { if (!(k in rec)) rec[k] = old[k]; });
-  }
+  // keep values of columns the caller did not send
+  if (old) Object.keys(old).forEach(function (k) { if (!(k in rec)) rec[k] = old[k]; });
+  // source/edited_by ตั้งที่นี่เท่านั้น ไม่เชื่อค่าที่หน้าเว็บส่งมา
+  rec.edited_by = ctx.who || (old ? old.edited_by : '');
+  rec.source = ctx.who ? 'staff' : old ? old.source : ctx.via === 'easy' ? 'easy' : 'open';
   var line = line_(head, rec);
   if (row < 2) row = sh.getLastRow() + 1;
   sh.getRange(row, 1, 1, head.length).setNumberFormat('@').setValues([line]);
@@ -178,8 +235,8 @@ function replaceChildren_(table, eid, rows) {
   return lines.map(function (l) { return obj_(head, l); });
 }
 
-function saveEnterprise_(body) {
-  var rec = upsert_('enterprises', body.record || {});
+function saveEnterprise_(body, ctx) {
+  var rec = upsert_('enterprises', body.record || {}, ctx); // กลุ่มเดิม = แก้ไข ต้องมี PIN (ตรวจใน upsert_ ก่อนลบผลิตภัณฑ์เดิม)
   return {
     ok: true,
     record: rec,

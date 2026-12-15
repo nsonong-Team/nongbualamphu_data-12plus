@@ -6,7 +6,7 @@ import { periodLabel, when } from '../lib/format.js';
 import { seed } from '../data/api.js';
 
 export default function EntryHub() {
-  const { reports, enterprises, products, enterpriseById, importSeed, demo } = useData();
+  const { reports, enterprises, products, enterpriseById, importSeed, demo, editor } = useData();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const recent = [...reports, ...enterprises.filter(e => e.updated_at)]
@@ -76,7 +76,7 @@ export default function EntryHub() {
                         <span className="meta">{isReport ? `รายงาน${x.period === 'yearly' ? 'รายปี' : 'รายเดือน'} · ${periodLabel(x)}` : 'ข้อมูลกลุ่ม/ผู้ประกอบการ'}</span></td>
                       <td data-label="ผู้กรอก:">{(isReport ? x.reporter : x.updated_by) || 'ไม่ระบุ'}</td>
                       <td className="muted nowrap" data-label="เวลา:">{when(x.updated_at)}</td>
-                      <td className="act"><Link className="btn btn-sm" to={isReport ? `/entry/report/${x.id}` : `/entry/enterprise/${x.id}`}><Icon name="edit" size={18} />แก้ไข</Link></td>
+                      <td className="act"><Link className="btn btn-sm" to={isReport ? `/entry/report/${x.id}` : `/entry/enterprise/${x.id}`}>{editor ? <><Icon name="edit" size={18} />แก้ไข</> : <><Icon name="visibility" size={18} />ดู</>}</Link></td>
                     </tr>
                   );
                 })}

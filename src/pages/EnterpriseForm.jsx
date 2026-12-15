@@ -8,6 +8,7 @@ import Combobox, { historyOptions, mergeOptions } from '../components/Combobox.j
 import { ChoiceList } from '../components/Choices.jsx';
 import DraftNotice from '../components/DraftNotice.jsx';
 import { MapInput, PhotoInput } from '../components/GroupMedia.jsx';
+import { LockNotice } from '../components/Login.jsx';
 import { useDraft } from '../lib/draft.js';
 import { DISTRICTS, when } from '../lib/format.js';
 import { OFFLINE, ONLINE, PROBLEMS, OTHER, PROCESSING, RAW_SOURCES, STANDARDS, SUPPORTS, legacyLists, listLabels, showChoices, tidyList, toChoices, todayISO } from '../lib/enterprise.js';
@@ -58,8 +59,9 @@ export default function EnterpriseForm() {
   const { id } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { enterprises, products, items: allItems, reports, saveEnterprise, remove, itemsOf, certsOf } = useData();
+  const { enterprises, products, items: allItems, reports, saveEnterprise, remove, itemsOf, certsOf, editor } = useData();
   const existing = id !== 'new' ? enterprises.find(e => e.id === id) : null;
+  const locked = !!existing && !editor; // กลุ่มเดิม: ดูได้ แต่แก้/ลบได้เมื่อเข้าสู่ระบบ
   const me = remembered();
   const initial = existing
     ? { id: existing.id, ...pick({ ...existing, ...legacyLists(existing) }, GROUP),
@@ -212,6 +214,8 @@ export default function EnterpriseForm() {
 
       <form className="form" onSubmit={submit} noValidate>
         <div className="form-main">
+          {existing && <LockNotice what="แก้ไขหรือลบข้อมูลกลุ่มนี้" />}
+          <fieldset className="lockwrap" disabled={locked}>
           <DraftNotice at={draft.restoredAt} onDiscard={draft.discard} />
           {failure && <div className="notice bad" role="alert"><Icon name="error" /><span className="grow">{failure}</span></div>}
 
@@ -250,12 +254,12 @@ export default function EnterpriseForm() {
             <h2 className="repeat-head" id="sec-items-h"><Icon name="inventory_2" />ข้อมูลผลิตภัณฑ์<span className="count">{f.items.length} รายการ</span></h2>
             {errors.items && <p className="err-block">{errors.items}</p>}
             {f.items.map((it, i) => (
-              <fieldset className={`group card ${openItem === it.id ? 'open' : 'closed'}`} key={it.id} id={`card-${it.id}`}>
-                <CardHead open={openItem === it.id} onToggle={() => setOpenItem(openItem === it.id ? null : it.id)}
+              <fieldset className={`group card ${(locked || openItem === it.id) ? 'open' : 'closed'}`} key={it.id} id={`card-${it.id}`}>
+                <CardHead open={(locked || openItem === it.id)} onToggle={() => setOpenItem(openItem === it.id ? null : it.id)}
                   title={`${i + 1}. ${it.name.trim() || 'ยังไม่ระบุชื่อผลิตภัณฑ์'}`}
                   meta={[it.price && `${it.price} ${it.price_unit || 'บาท'}`, showChoices(it.processing_type), showChoices(it.raw_source)].filter(Boolean).join(' · ') || 'ยังไม่กรอกรายละเอียด'}
                   bad={!!(errors[`item${i}`] || errors[`price${i}`])} onDelete={() => dropItem(i)} deleteLabel={`ลบผลิตภัณฑ์ที่ ${i + 1}`} />
-                {openItem === it.id && <>
+                {(locked || openItem === it.id) && <>
                 <Field label="ชื่อผลิตภัณฑ์" required error={errors[`item${i}`]} className="span-6">
                   {lid => <Combobox labelledBy={lid} value={it.name} onChange={setItem(i, 'name')} options={nameOpts} placeholder="เลือก หรือพิมพ์ชื่อผลิตภัณฑ์" />}
                 </Field>
@@ -284,7 +288,7 @@ export default function EnterpriseForm() {
             {f.certs.map((c, i) => {
               const expired = c.expiry_date && c.expiry_date < today;
               const j = f.items.findIndex(it => it.id === c.item_id);
-              const isOpen = openCert === c.id;
+              const isOpen = locked || openCert === c.id; // ล็อกอยู่: กางทุกการ์ดให้ดูได้
               return (
                 <fieldset className={`group card ${isOpen ? 'open' : 'closed'}`} key={c.id} id={`card-${c.id}`}>
                   <CardHead open={isOpen} onToggle={() => setOpenCert(isOpen ? null : c.id)}
@@ -349,13 +353,14 @@ export default function EnterpriseForm() {
               <input className="input" readOnly value={existing?.updated_at ? when(existing.updated_at) : 'ยังไม่เคยบันทึก'} tabIndex={-1} />
             </Field>
           </fieldset>
+          </fieldset>
         </div>
 
         <aside className="form-side">
           <div className="form-actions">
-            <button type="submit" className="btn btn-primary" disabled={saving}><Icon name="save" />{saving ? 'กำลังบันทึก…' : 'บันทึก'}</button>
+            <button type="submit" className="btn btn-primary" disabled={saving || locked}><Icon name="save" />{saving ? 'กำลังบันทึก…' : 'บันทึก'}</button>
             <Link className="btn btn-quiet" to="/entry/records?tab=enterprises" onClick={draft.clear}>ยกเลิก</Link>
-            {existing && <button type="button" className="btn btn-danger" onClick={del} disabled={saving}><Icon name="delete" />ลบกลุ่มนี้</button>}
+            {existing && <button type="button" className="btn btn-danger" onClick={del} disabled={saving || locked}><Icon name="delete" />ลบกลุ่มนี้</button>}
           </div>
           <nav className="summary form-nav" aria-label="ไปยังส่วนของฟอร์ม">
             {[
