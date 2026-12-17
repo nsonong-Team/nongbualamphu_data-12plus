@@ -675,3 +675,22 @@ fieldset.lockwrap { border: 0; padding: 0; margin: 0; min-width: 0; display: con
   .cost-row.custom > .input { flex-basis: calc(100% - 44px); }
   .cost-row.custom .cost-amt { order: 3; flex-basis: 100%; padding-left: 0; }
 }
+
+/* ค้นหากลุ่มในหน้าสินค้า */
+.group-filters { margin: 4px 0 16px; }
+.group-filters .field.grow { flex: 1 1 280px; }
+.group-filters .btn { min-height: 40px; }
+.search-box { position: relative; display: block; }
+.search-box > .ms { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--ink-3); pointer-events: none; }
+.search-box > .input { padding-left: 38px; width: 100%; }
+@media (max-width: 640px) { .group-filters .field { flex: 1 1 140px; } .group-filters .field.grow { flex-basis: 100%; } }
+
+/* กลุ่มชื่อคล้ายกัน ใต้ช่องชื่อกลุ่ม */
+.similar { border: 1px solid var(--rule-2); border-left-width: 1px; border-radius: var(--radius); background: var(--paper-2); padding: 10px 14px; }
+.similar p { margin: 0 0 6px; font-size: 14px; color: var(--ink-2); display: flex; gap: 6px; align-items: center; }
+.similar p .ms { color: var(--gold-ink); }
+.similar ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.similar li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 6px 0; border-top: 1px dashed var(--rule); }
+.similar li:first-child { border-top: 0; }
+.similar li a { font-weight: 600; }
+.similar li .meta { color: var(--ink-3); font-size: 13px; }

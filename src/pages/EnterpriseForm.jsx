@@ -12,6 +12,7 @@ import { LockNotice } from '../components/Login.jsx';
 import CostSection, { costError } from '../components/CostSection.jsx';
 import { costColumns, decodeCosts, encodeCosts } from '../lib/cost.js';
 import { useDraft } from '../lib/draft.js';
+import { similarNames } from '../lib/search.js';
 import { DISTRICTS, when } from '../lib/format.js';
 import { OFFLINE, ONLINE, PROBLEMS, OTHER, PROCESSING, RAW_SOURCES, STANDARDS, SUPPORTS, legacyLists, listLabels, showChoices, tidyList, toChoices, todayISO } from '../lib/enterprise.js';
 
@@ -129,6 +130,9 @@ export default function EnterpriseForm() {
   const reportCount = existing ? reports.filter(r => r.enterprise_id === existing.id).length : 0;
   const dup = f.name.trim() && f.product_id
     ? enterprises.find(x => x.id !== f.id && x.product_id === f.product_id && x.name.trim() === f.name.trim()) : null;
+  // ชื่อที่คล้ายกัน (สะกดต่างเล็กน้อย) ช่วยกันเพิ่มกลุ่มเดิมซ้ำ; ชื่อตรงกันทุกตัวอักษรมีกล่องเตือน dup อยู่แล้ว
+  const similar = locked ? [] : similarNames(f.name, enterprises, { exclude: f.id }).filter(x => x.id !== dup?.id)
+    .sort((a, b) => (b.product_id === f.product_id) - (a.product_id === f.product_id));
   const itemLabel = (it, i) => it.name.trim() || `ผลิตภัณฑ์ที่ ${i + 1}`;
   const certifiedIds = new Set(f.certs.filter(c => c.standard).map(c => c.item_id).filter(Boolean));
   const today = todayISO();
@@ -236,6 +240,19 @@ export default function EnterpriseForm() {
             <Field label="ชื่อวิสาหกิจชุมชน / ผู้ประกอบการ" error={errors.name} required className="span-6">
               <input className="input" value={f.name} onChange={up('name')} placeholder="เช่น วิสาหกิจชุมชนกลุ่มข้าวคุณภาพบ้านข่าใหญ่" />
             </Field>
+            {similar.length > 0 && (
+              <div className="similar span-6" role="status">
+                <p><Icon name="manage_search" size={18} />มีกลุ่มชื่อคล้ายกันในระบบ ตรวจดูก่อนว่าไม่ใช่กลุ่มเดียวกัน</p>
+                <ul>
+                  {similar.map(x => (
+                    <li key={x.id}>
+                      <Link to={`/entry/enterprise/${x.id}`}>{x.name}</Link>
+                      <span className="meta">{[products.find(p => p.id === x.product_id)?.name, x.district && `อ.${x.district}`].filter(Boolean).join(' · ')}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {dup && (
               <div className="notice span-6" role="status"><Icon name="info" />
                 <span className="grow">มีกลุ่มชื่อนี้ในสินค้านี้อยู่แล้ว ถ้าจะเพิ่มผลิตภัณฑ์ของกลุ่มเดิม ให้เปิดรายการเดิมแล้วกด “เพิ่มผลิตภัณฑ์” แทน ข้อมูลจะได้ไม่ซ้ำกัน</span>
