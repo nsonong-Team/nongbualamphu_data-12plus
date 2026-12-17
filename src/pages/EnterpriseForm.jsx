@@ -9,6 +9,8 @@ import { ChoiceList } from '../components/Choices.jsx';
 import DraftNotice from '../components/DraftNotice.jsx';
 import { MapInput, PhotoInput } from '../components/GroupMedia.jsx';
 import { LockNotice } from '../components/Login.jsx';
+import CostSection, { costError } from '../components/CostSection.jsx';
+import { costColumns, decodeCosts, encodeCosts } from '../lib/cost.js';
 import { useDraft } from '../lib/draft.js';
 import { DISTRICTS, when } from '../lib/format.js';
 import { OFFLINE, ONLINE, PROBLEMS, OTHER, PROCESSING, RAW_SOURCES, STANDARDS, SUPPORTS, legacyLists, listLabels, showChoices, tidyList, toChoices, todayISO } from '../lib/enterprise.js';
@@ -20,7 +22,12 @@ const remembered = () => {
 const GROUP = { product_id: '', district: '', name: '', address: '', phone: '', online_channels: '', offline_channels: '',
   problem_list: '', problem_detail: '', support_list: '', support_detail: '',
   reporter_name: '', reporter_org: '', reporter_position: '', reporter_phone: '', entry_date: '', map_link: '', photo_url: '' };
-const ITEM = { name: '', price: '', price_unit: '', monthly_capacity: '', processing_type: '', raw_source: '', highlights: '', method: '' };
+const ITEM = { name: '', price: '', price_unit: '', monthly_capacity: '', processing_type: '', raw_source: '', highlights: '', method: '',
+  cost_area_rai: '', cost_yield: '', cost_yield_unit: '', cost_variable: '', cost_fixed: '' };
+// drop blank "อื่น ๆ" rows; a row with money but no name is kept as "อื่น ๆ"
+const tidyCosts = v => encodeCosts(decodeCosts(v).filter(r => r.label || r.amount)
+  .map(r => ({ label: r.label || 'อื่น ๆ', amount: r.amount.replace(/,/g, '') })));
+const plain = v => String(v ?? '').replace(/,/g, '').trim();
 const CERT = { item_id: '', standard: '', cert_no: '', issued_date: '', expiry_date: '' };
 // older single-product columns, moved into products/certifications on save
 const LEGACY = ['processing_type', 'price', 'price_unit', 'raw_source', 'highlights', 'method', 'monthly_capacity',
@@ -137,6 +144,8 @@ export default function EnterpriseForm() {
     f.items.forEach((it, i) => {
       if (!it.name.trim()) er[`item${i}`] = 'กรอกชื่อผลิตภัณฑ์';
       if (it.price !== '' && isNaN(+it.price)) er[`price${i}`] = 'กรอกเป็นตัวเลข';
+      const ce = costError(it);
+      if (ce) er[`cost${i}`] = ce;
     });
     f.certs.forEach((c, i) => {
       const touched = c.standard || c.cert_no || c.issued_date || c.expiry_date;
@@ -150,7 +159,7 @@ export default function EnterpriseForm() {
     setErrors(er);
     if (Object.keys(er).length) {
       // open the first card that holds an error so it is not hidden while folded
-      const bi = f.items.findIndex((_, i) => er[`item${i}`] || er[`price${i}`]);
+      const bi = f.items.findIndex((_, i) => er[`item${i}`] || er[`price${i}`] || er[`cost${i}`]);
       if (bi >= 0) setOpenItem(f.items[bi].id);
       const bc = f.certs.findIndex((_, i) => er[`citem${i}`] || er[`cstd${i}`] || er[`cexp${i}`]);
       if (bc >= 0) setOpenCert(f.certs[bc].id);
@@ -163,7 +172,10 @@ export default function EnterpriseForm() {
     const items = f.items.map(it => {
       const nid = /^(legacy-|new-)/.test(it.id) ? newId('items') : it.id;
       idMap[it.id] = nid;
-      return { ...it, id: nid, name: it.name.trim(), processing_type: tidyList(it.processing_type), raw_source: tidyList(it.raw_source) };
+      const costs = { cost_variable: tidyCosts(it.cost_variable), cost_fixed: tidyCosts(it.cost_fixed),
+        cost_area_rai: plain(it.cost_area_rai), cost_yield: plain(it.cost_yield) };
+      return { ...it, ...costs, ...costColumns({ ...it, ...costs }), id: nid, name: it.name.trim(),
+        processing_type: tidyList(it.processing_type), raw_source: tidyList(it.raw_source) };
     });
     const certs = f.certs.map(c => ({ ...c, standard: tidyList(c.standard) })).filter(c => listLabels(c.standard).length)
       .map(c => ({ ...c, id: c.id.startsWith('legacy-') ? newId('certs') : c.id, item_id: idMap[c.item_id] || c.item_id }));
@@ -258,7 +270,7 @@ export default function EnterpriseForm() {
                 <CardHead open={(locked || openItem === it.id)} onToggle={() => setOpenItem(openItem === it.id ? null : it.id)}
                   title={`${i + 1}. ${it.name.trim() || 'ยังไม่ระบุชื่อผลิตภัณฑ์'}`}
                   meta={[it.price && `${it.price} ${it.price_unit || 'บาท'}`, showChoices(it.processing_type), showChoices(it.raw_source)].filter(Boolean).join(' · ') || 'ยังไม่กรอกรายละเอียด'}
-                  bad={!!(errors[`item${i}`] || errors[`price${i}`])} onDelete={() => dropItem(i)} deleteLabel={`ลบผลิตภัณฑ์ที่ ${i + 1}`} />
+                  bad={!!(errors[`item${i}`] || errors[`price${i}`] || errors[`cost${i}`])} onDelete={() => dropItem(i)} deleteLabel={`ลบผลิตภัณฑ์ที่ ${i + 1}`} />
                 {(locked || openItem === it.id) && <>
                 <Field label="ชื่อผลิตภัณฑ์" required error={errors[`item${i}`]} className="span-6">
                   {lid => <Combobox labelledBy={lid} value={it.name} onChange={setItem(i, 'name')} options={nameOpts} placeholder="เลือก หรือพิมพ์ชื่อผลิตภัณฑ์" />}
@@ -276,6 +288,7 @@ export default function EnterpriseForm() {
                 </div>
                 <Field label="จุดเด่นของผลิตภัณฑ์" className="span-6"><input className="input" value={it.highlights} onChange={setItem(i, 'highlights')} /></Field>
                 <Field label="วิธีการผลิตโดยย่อ" className="span-6"><textarea className="textarea" value={it.method} onChange={setItem(i, 'method')} /></Field>
+                <CostSection item={it} set={k => setItem(i, k)} error={errors[`cost${i}`]} />
                 </>}
               </fieldset>
             ))}

@@ -23,7 +23,10 @@ var TABLES = {
     // v1.3: who last edited with a PIN
     'edited_by'],
   items: ['id', 'enterprise_id', 'name', 'price', 'price_unit', 'monthly_capacity', 'processing_type', 'raw_source',
-    'highlights', 'method', 'sort', 'updated_at'],
+    'highlights', 'method', 'sort', 'updated_at',
+    // v1.4: ต้นทุนการผลิต 1 รอบ และจุดคุ้มทุน (รายการต้นทุนเก็บเป็น "ค่าน้ำ: 120 | ค่าไฟ: 300"; ช่อง _total/_per_unit/breakeven ระบบคำนวณให้)
+    'cost_area_rai', 'cost_yield', 'cost_yield_unit', 'cost_variable', 'cost_fixed',
+    'cost_variable_total', 'cost_fixed_total', 'cost_per_unit', 'breakeven_qty'],
   certs: ['id', 'enterprise_id', 'item_id', 'standard', 'cert_no', 'issued_date', 'expiry_date', 'sort', 'updated_at'],
   reports: ['id', 'enterprise_id', 'product_id', 'period', 'year', 'month', 'item', 'quantity', 'unit',
     'revenue', 'forecast_next', 'note', 'reporter', 'updated_at',

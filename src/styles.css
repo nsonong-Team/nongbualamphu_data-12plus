@@ -628,3 +628,50 @@ fieldset.lockwrap { border: 0; padding: 0; margin: 0; min-width: 0; display: con
 .pin-input { font-size: 28px; letter-spacing: 0.5em; text-align: center; font-variant-numeric: tabular-nums; }
 .pin-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 @media (max-width: 640px) { .who-chip .who-name, .login-label { display: none; } .login-btn { padding: 6px 8px; } .who-chip { padding: 0 2px; gap: 2px; } }
+
+/* v1.4 ต้นทุนการผลิตและจุดคุ้มทุน (ในการ์ดผลิตภัณฑ์) */
+.cost { margin-top: 6px; padding-top: 16px; border-top: 1px dashed var(--rule-2); display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.cost-h { display: flex; align-items: center; gap: 8px; font-family: var(--serif); font-size: 17px; font-weight: 600; margin: 0; }
+.cost-h .ms { color: var(--gold-ink); }
+.cost-help { margin: -6px 0 0; font-size: 14px; }
+.cost-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 20px; }
+.cost-mark { color: var(--gold-ink); font-weight: 700; font-size: 20px; line-height: 1; }
+.cost-mark.sm { font-size: 16px; }
+.cost-warn { display: flex; gap: 6px; align-items: flex-start; margin: -4px 0 0; padding: 8px 12px; border-radius: var(--radius); background: var(--warn-soft); color: var(--warn); font-size: 14px; }
+.cost-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; align-items: start; }
+.cost-list { border: 1px solid var(--rule); border-radius: var(--radius); padding: 10px 14px 12px; min-width: 0; }
+.cost-list-head { display: flex; align-items: center; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--rule); margin-bottom: 4px; }
+.cost-list-title { font-weight: 600; }
+.cost-total { margin-left: auto; color: var(--ink-3); font-size: 14px; white-space: nowrap; }
+.cost-total b { color: var(--ink); font-size: 16px; }
+.cost-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.cost-row { display: flex; align-items: center; gap: 8px; min-height: 42px; flex-wrap: wrap; }
+.cost-row .check { flex: 1 1 180px; min-width: 0; }
+.cost-row.custom { flex-wrap: nowrap; padding: 2px 0; }
+.cost-row.custom > .input { flex: 1 1 auto; }
+.cost-amt { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 150px; color: var(--ink-3); font-size: 14px; }
+.cost-amt .input { text-align: right; }
+.cost-amt.bad .input { border-color: var(--bad); }
+.cost-row.custom .cost-amt { flex-basis: 130px; }
+.cost-list .choice-add { margin-top: 4px; }
+.cost-result { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; padding: 14px 16px; border-radius: var(--radius); background: var(--gold-soft); }
+.cost-fig { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cost-fig > span { font-size: 14px; font-weight: 600; color: var(--gold-ink); }
+.cost-fig b { font-family: var(--serif); font-size: 26px; line-height: 1.2; color: var(--ink); }
+.cost-fig b i { font-style: normal; font-family: var(--sans); font-size: 16px; font-weight: 500; }
+.cost-fig b.neg { color: var(--bad); font-size: 22px; }
+.cost-fig small { color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }
+.cost-note { grid-column: 1 / -1; margin: 0; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--gold) 35%, transparent); font-size: 15px; }
+.cost-note.ok b { color: var(--ok); }
+.cost-note.neg b { color: var(--bad); }
+@media (max-width: 760px) {
+  .cost-lists, .cost-result { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .cost-top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cost-top > :first-child { grid-column: 1 / -1; }
+  .cost-amt { flex-basis: 100%; padding-left: 30px; }
+  .cost-row.custom { flex-wrap: wrap; }
+  .cost-row.custom > .input { flex-basis: calc(100% - 44px); }
+  .cost-row.custom .cost-amt { order: 3; flex-basis: 100%; padding-left: 0; }
+}
