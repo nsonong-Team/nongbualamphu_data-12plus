@@ -26,8 +26,10 @@ The site uses the province's own reporting form as its data model: the network d
 ## Operating Context
 
 - Navigation flow: Home → choose **Dashboard** or **Data entry**. Data entry → choose **All records** (browse, see who has entered what, edit) or **New record**.
-- Open access by design: no login. Anyone with the link may add or edit anyone's record. The user accepted this trade-off explicitly.
-- Every record keeps who reported it and when it was last updated, since anyone can edit.
+- Since v1.3 (Dec 2026): anyone with the link may view and add records, but editing or deleting an existing record needs a 6-digit PIN, checked by Apps Script. PINs live only in the Script Properties (`EDIT_PINS`), never in this public repo.
+- Every record keeps who reported it, when it was last updated, and (for PIN edits) who edited it.
+- A sibling site, the QR-based simple sales report for elderly producers (`nongbualamphu_data-12plus_form_only`), writes monthly reports into the same sheet.
+- Goals, scope and rules in Thai: see PROJECT.md.
 
 ## Capabilities and Constraints
 
