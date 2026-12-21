@@ -30,9 +30,9 @@ export default function ReportForm() {
     enterprise_id: prefE?.id || '',
     year: params.get('year') || String(params.get('period') === 'yearly' ? year - 1 : year),
     month: params.get('month') || String(month),
-    item: '', quantity: '', unit: 'กิโลกรัม', revenue: '', forecast_next: '', note: '', reporter: remembered(),
+    item: '', quantity: '', unit: 'กิโลกรัม', revenue: '', forecast_next: '', note: '', reporter: remembered(), produced: '',
   };
-  const [f, setF] = useState(existing ? { ...existing } : blank);
+  const [f, setF] = useState(existing ? { produced: '', ...existing } : blank);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState('');
@@ -71,6 +71,8 @@ export default function ReportForm() {
     if (!f.enterprise_id) e.enterprise_id = 'เลือกกลุ่ม/ผู้ประกอบการ';
     if (f.quantity === '' && f.revenue === '') e.quantity = 'กรอกปริมาณหรือรายได้อย่างน้อยหนึ่งช่อง';
     for (const k of ['quantity', 'revenue', 'forecast_next']) if (f[k] !== '' && (isNaN(+f[k]) || +f[k] < 0)) e[k] = 'กรอกเป็นตัวเลข 0 ขึ้นไป';
+    const made = f.produced ?? ''; // ร่างหรือรายการเก่าอาจยังไม่มีช่องนี้
+    if (monthly && made !== '' && (isNaN(+made) || +made < 0)) e.produced = 'กรอกเป็นตัวเลข 0 ขึ้นไป';
     if (f.quantity !== '' && !f.unit) e.unit = 'ระบุหน่วย';
     if (!f.reporter.trim()) e.reporter = 'ระบุชื่อผู้กรอกและหน่วยงาน';
     setErrors(e);
@@ -81,7 +83,7 @@ export default function ReportForm() {
     if (!validate()) return;
     setSaving(true); setFailure('');
     try {
-      const rec = { ...f, month: monthly ? f.month : '', forecast_next: monthly ? f.forecast_next : '' };
+      const rec = { ...f, month: monthly ? f.month : '', forecast_next: monthly ? f.forecast_next : '', produced: monthly ? f.produced ?? '' : '' };
       const saved = await save('reports', rec);
       draft.clear();
       try { localStorage.setItem(REPORTER_KEY, f.reporter.trim()); } catch { /* ignore */ }
@@ -177,6 +179,14 @@ export default function ReportForm() {
             <Field error={errors.revenue} label="รายได้ (บาท)" className="span-2">
               <input className="input" inputMode="decimal" value={f.revenue} onChange={e => up('revenue', e.target.value.replace(/,/g, ''))} placeholder="0" />
             </Field>
+            {monthly && (
+              <Field error={errors.produced} label="ผลิตได้ทั้งเดือน" className="span-3"
+                help={(f.produced ?? '') !== '' && f.quantity !== '' && !isNaN(+f.produced - +f.quantity)
+                  ? `คงเหลือ (ผลิต − ขาย): ${num(String(+f.produced - +f.quantity))} ${f.unit}`
+                  : `ในหน่วยเดียวกัน (${f.unit || 'หน่วย'}) ใช้คิดยอดคงเหลือ`}>
+                <input className="input" inputMode="decimal" value={f.produced ?? ''} onChange={e => up('produced', e.target.value.replace(/,/g, ''))} placeholder="0" />
+              </Field>
+            )}
             {monthly && (
               <Field error={errors.forecast_next} label="ประมาณการผลผลิตเดือนถัดไป" className="span-3" help={`ในหน่วยเดียวกัน (${f.unit || 'หน่วย'}) ใช้ช่วยหาตลาดล่วงหน้า`}>
                 <input className="input" inputMode="decimal" value={f.forecast_next} onChange={e => up('forecast_next', e.target.value.replace(/,/g, ''))} placeholder="0" />

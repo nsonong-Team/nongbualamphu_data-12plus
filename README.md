@@ -76,9 +76,16 @@ npm run dev
 - ต้นทุนต่อหน่วย = (① + ②) ÷ ③
 - จุดคุ้มทุน = ② ÷ (ราคาขาย − ①÷③) ปัดขึ้นเป็นจำนวนเต็ม (สูตรมาตรฐาน: หารด้วยส่วนต่างระหว่างราคาขายกับต้นทุนผันแปรต่อหน่วย)
 
-คอลัมน์ใหม่ในชีต `items`: `cost_area_rai`, `cost_yield`, `cost_yield_unit`, `cost_variable`, `cost_fixed` (รายการ เช่น `ค่าน้ำ: 120 | ค่าไฟ: 300`) และช่องที่ระบบคำนวณ `cost_variable_total`, `cost_fixed_total`, `cost_per_unit`, `breakeven_qty`
+คอลัมน์ใหม่ในชีต `items`: `cost_source` (easy = มาจากเว็บแจ้งยอด), `cost_area_rai`, `cost_yield`, `cost_yield_unit`, `cost_variable`, `cost_fixed` (รายการ เช่น `ค่าน้ำ: 120 | ค่าไฟ: 300`) และช่องที่ระบบคำนวณ `cost_variable_total`, `cost_fixed_total`, `cost_per_unit`, `breakeven_qty`
 
 **ตั้งค่า:** วางโค้ด `apps-script/Code.gs` ใหม่ → บันทึก → การทำให้ใช้งานได้ → จัดการ → ดินสอ → เวอร์ชันใหม่ → ทำให้ใช้งานได้ (คอลัมน์ใหม่จะเพิ่มเองตอนบันทึกครั้งแรก หรือกด `setup` ก็ได้) ถ้ายังไม่ deploy ข้อมูลต้นทุนที่กรอกจะไม่ถูกเก็บ
+
+## อัปเดต v1.5: เว็บแจ้งยอดเติมเบอร์โทรและช่องทางขาย — ต้อง Deploy Apps Script ใหม่
+
+วางโค้ด `apps-script/Code.gs` ใหม่ → บันทึก → การทำให้ใช้งานได้ → จัดการการทำให้ใช้งานได้ → ดินสอ → เวอร์ชันใหม่ → ทำให้ใช้งานได้
+หลังวางโค้ดให้เรียกใช้ `setup` หนึ่งครั้ง เพื่อเพิ่มคอลัมน์ `produced` และ `cost_source`
+ถ้าแก้สูตรใน `src/lib/cost.js` ต้องแก้ `costColumns_` ใน Code.gs ด้วย
+ถ้าแก้รายการช่องทางใน `src/lib/enterprise.js` ต้องแก้ `EASY_CHANNELS` ใน Code.gs และ `ONLINE`/`OFFLINE` ในเว็บแจ้งยอดด้วย
 
 ## โครงสร้างข้อมูลใน Sheet
 

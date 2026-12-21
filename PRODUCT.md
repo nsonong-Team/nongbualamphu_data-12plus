@@ -33,7 +33,7 @@ The site uses the province's own reporting form as its data model: the network d
 
 ## Capabilities and Constraints
 
-- Data entities, per the source forms: (1) enterprise/group profile (district, name, address, phone, products, processing type, price + unit, raw-material source, highlights, production method, monthly capacity, certified products, standards, sales location, online channel + link, problems & support needs); (2) monthly report (group, month/year, product, quantity, unit, revenue in baht, forecast for next month, note); (3) yearly report (group, year B.E., product, quantity, unit, revenue, note).
+- Data entities, per the source forms: (1) enterprise/group profile (district, name, address, phone, products, processing type, price + unit, raw-material source, highlights, production method, monthly capacity, certified products, standards, sales location, online channel + link, problems & support needs); (2) monthly report (group, month/year, product, quantity, unit, quantity produced, revenue in baht, forecast for next month, note); (3) yearly report (group, year B.E., product, quantity, unit, revenue, note).
 - Some products report per individual farmer, not per group (กาแฟภูซาง). Some products have more than one product line (for example ข้าวหอมมรกต and ข้าวฮาง).
 - Years are in the Buddhist Era (พ.ศ.). The UI language is Thai.
 - As of 2026-12-01 the source sheets contain the network directory (17 rice groups, 31 coffee farmers) but no production or revenue figures yet. The dashboard must handle empty data well.
